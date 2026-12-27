@@ -24,6 +24,7 @@ const counter = defineModule('counter', {
       await sleep(16_000)
       yield 2
     }),
+    route.get('/text', () => 'hi'),
     route.get('/slow', async () => {
       await sleep(16_000)
       return 'done'
@@ -54,6 +55,9 @@ const seen = []
 for await (const n of (await api['GET /count/:n']({ params: { n: 3 } })).data) seen.push(n)
 assert.deepEqual(seen, [0, 1, 2])
 assert.equal((await fetch(`${server.url}/openapi.json`)).status, 200)
+const text = await fetch(`${server.url}/text`)
+assert.equal(text.headers.get('content-type'), 'text/plain;charset=utf-8')
+assert.equal(await text.text(), 'hi')
 if (globalThis.Bun) {
   const readQuiet = async () => {
     const got = []

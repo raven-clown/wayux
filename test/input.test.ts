@@ -211,8 +211,14 @@ test('a field may be named like something every object has', async () => {
       route.post('/strict', { body: { valueOf: t.string() } }, () => 1),
       route.get('/row', { returns: { toString: t.string() } }, () => new Row()),
       route.get('/p/:constructor', (c) => c.params.constructor),
+      route.get('/list', { query: { constructor: t.array(t.string()) } }, (c) => c.query),
     ],
   })
+  const list = await http(app, '/list?constructor=a')
+  assert.deepEqual(await list.json(), { constructor: ['a'] })
+  const form = new URLSearchParams('constructor=a&toString=b')
+  const sent = await http(app, '/', { method: 'POST', body: form })
+  assert.deepEqual(await sent.json(), { constructor: 'a', toString: 'b' })
   assert.equal(await (await http(app, '/p/x')).text(), 'x')
   const empty = await http(app, '/', json({}))
   assert.equal(empty.status, 200)

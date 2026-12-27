@@ -67,7 +67,8 @@ test('a body without a content-length is read in pieces, with the same limit', a
     assert.deepEqual(seen, ['\u0e2a\u0e27'])
     const half = 'x'.repeat(ONE_MEGABYTE / 2 + 1)
     assert.ok(await isRefused(inPieces('{"text":"', half, half, '"}')))
-    assert.equal(seen.length, 1)
+    assert.equal((await post('{"text":"a"}')).status, 200)
+    assert.equal(seen.length, 2)
   } finally {
     await server.close()
   }

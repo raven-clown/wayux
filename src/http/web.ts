@@ -52,7 +52,8 @@ async function readChunks(body: ReadableStream<Uint8Array>, limit: number): Prom
 
 /** Cuts the path and query out of a full URL. Much cheaper than `new URL`. */
 function targetOf(url: string): string {
-  const start = url.indexOf('/', url.indexOf('://') + 3)
+  // Without a Host header, Bun gives the path only.
+  const start = url.startsWith('/') ? 0 : url.indexOf('/', url.indexOf('://') + 3)
   if (start < 0) return '/'
   const hash = url.indexOf('#', start)
   return hash < 0 ? url.slice(start) : url.slice(start, hash)

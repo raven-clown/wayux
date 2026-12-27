@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { type IncomingHttpHeaders, request } from 'node:http'
+import { connect } from 'node:net'
 import { test } from 'node:test'
 import { cors, createApp, middleware, route, serve, t } from '../src/index.ts'
 import { listen } from '../src/runtime/listen.ts'
@@ -89,6 +90,31 @@ test('a fixed path answers HEAD, preflight, 404, 405 and errors like any other p
     assert.equal(errors.length, 1)
   } finally {
     await server.close()
+  }
+})
+
+test('a request without a Host header keeps its path and query', async () => {
+  const seen: string[] = []
+  const note = (c: { path: string; search: string }) => void seen.push(`${c.path}?${c.search}`)
+  const app = createApp({ routes: [route.get('/fixed', note), route.get('/open/:id', note)] })
+  const listener = await listen(app, 0, '127.0.0.1')
+  const ask = (target: string) =>
+    new Promise<void>((resolve, reject) => {
+      const socket = connect(listener.port, '127.0.0.1', () =>
+        socket.write(`GET ${target} HTTP/1.0\r\n\r\n`),
+      )
+      socket.resume()
+      socket.on('error', reject)
+      socket.on('close', () => resolve())
+    })
+  try {
+    for (const path of PATHS) await ask(`${path}?next=http://a.example/b?c=1`)
+    assert.deepEqual(
+      seen,
+      PATHS.map((path) => `${path}?next=http://a.example/b?c=1`),
+    )
+  } finally {
+    await listener.close()
   }
 })
 

@@ -102,10 +102,9 @@ type Pairs = Record<string, unknown>
 /** Inherits nothing, so any key is safe. V8 is much slower with a plain `Object.create(null)`. */
 function Empty() {}
 Empty.prototype = Object.create(null)
-const createPairs = (): Pairs => new (Empty as any)()
 
 function parseQuery(search: string, lists: Lists): Pairs {
-  const out = createPairs()
+  const out: Pairs = new (Empty as any)()
   if (!search) return out
   if (/[%+]/.test(search)) {
     for (const [key, value] of new URLSearchParams(search)) add(out, key, value, lists)
@@ -171,7 +170,7 @@ async function parseForm(bytes: Uint8Array, contentType: string): Promise<Pairs>
   const form = await new Response(bytes as BodyInit, { headers }).formData()
   const pairs = [...(form as unknown as Iterable<[string, unknown]>)]
   const lists: Lists = new Map(pairs.map(([key]) => [key, 'repeated']))
-  const out = createPairs()
+  const out: Pairs = Object.create(null)
   for (const [key, value] of pairs) add(out, key, value, lists)
   return out
 }

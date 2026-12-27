@@ -32,7 +32,10 @@ function patient(fetch: App['fetch']) {
 function handlersOnBun(app: App<any>) {
   const createFetch = bunFetch.get(app.fetch)
   if (!createFetch) return { fetch: patient(app.fetch) }
-  const paths = app.routes.map((r) => r.path).filter((path) => /^\/[\w/.~-]*$/.test(path))
+  // Other paths, such as `/a/../b`, are for our own router.
+  const paths = app.routes
+    .map((r) => r.path)
+    .filter((path) => /^(\/|(\/[\w~-][\w~.-]*)+)$/.test(path))
   return {
     routes: Object.fromEntries(paths.map((path) => [path, patient(createFetch(path))])),
     fetch: patient(createFetch()),
