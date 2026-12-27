@@ -188,12 +188,14 @@ Elysia 1.4 does not prebuild the `GET /` reply. It spends 2.7% in `Response`, li
 
 27 December 2026, the tables in the README. In the POST on Node 26, Fastify is 6% ahead (52 against 49). That is just over our target of 5%. We ran only that route again, 6 times each, and Fastify was 4% ahead. In every other column, no rival is more than 5% ahead.
 
+Wayu is first in 3 of the 6 columns: Text on Node, and Text and GET on Bun. We wanted most of them. The other three are ties, or close to one.
+
 We tried three changes for the POST. None gave a gain over the noise, so we left them out:
 
 - one promise instead of four
 - `on` instead of `once` for the body events
 - `utf8Slice` instead of `TextDecoder`
 
-In the profile, two parts of Wayu cost more than in Fastify: the promises, and the memory they leave behind.
+In the profile of the POST, two parts cost more than in Fastify. Running promises took 0.8 us against 0.2, and cleaning up memory 1.0 us against 0.5.
 
-This run used a desktop computer. The run before it used a 2-core cloud machine with Node 22 and Bun 1.4. Do not compare the two.
+S-1 asked for the 2-core cloud machine again. We used the desktop computer of S-4 to S-6 instead, and the README says so. Do not compare these tables with the old README tables, which came from the cloud machine with Node 22 and Bun 1.4.

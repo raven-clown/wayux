@@ -93,22 +93,39 @@ test('a fixed path answers HEAD, preflight, 404, 405 and errors like any other p
   }
 })
 
+/** `fetch` always adds a Host and cleans the path, so this writes the request by hand. */
+const sendRaw = (port: number, head: string) =>
+  new Promise<void>((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1', () => socket.write(`${head}\r\n\r\n`))
+    socket.resume()
+    socket.on('error', reject)
+    socket.on('close', () => resolve())
+  })
+
+test('on Bun and Deno, a path with dots goes to the same route as in app.fetch', async () => {
+  if (!('Bun' in globalThis || 'Deno' in globalThis)) return
+  const seen: string[] = []
+  const note = (c: { route: string | undefined }) => void seen.push(c.route!)
+  const app = createApp({ routes: [route.get('/a/../b', note), route.get('/b', note)] })
+  const listener = await listen(app, 0, '127.0.0.1')
+  try {
+    await app.fetch(new Request('http://x/a/../b'))
+    await sendRaw(listener.port, 'GET /a/../b HTTP/1.1\r\nHost: x\r\nConnection: close')
+    assert.deepEqual(seen, ['/b', '/b'])
+  } finally {
+    await listener.close()
+  }
+})
+
 test('a request without a Host header keeps its path and query', async () => {
   const seen: string[] = []
   const note = (c: { path: string; search: string }) => void seen.push(`${c.path}?${c.search}`)
   const app = createApp({ routes: [route.get('/fixed', note), route.get('/open/:id', note)] })
   const listener = await listen(app, 0, '127.0.0.1')
-  const ask = (target: string) =>
-    new Promise<void>((resolve, reject) => {
-      const socket = connect(listener.port, '127.0.0.1', () =>
-        socket.write(`GET ${target} HTTP/1.0\r\n\r\n`),
-      )
-      socket.resume()
-      socket.on('error', reject)
-      socket.on('close', () => resolve())
-    })
   try {
-    for (const path of PATHS) await ask(`${path}?next=http://a.example/b?c=1`)
+    for (const path of PATHS) {
+      await sendRaw(listener.port, `GET ${path}?next=http://a.example/b?c=1 HTTP/1.0`)
+    }
     assert.deepEqual(
       seen,
       PATHS.map((path) => `${path}?next=http://a.example/b?c=1`),

@@ -133,7 +133,7 @@ Thousands of requests per second, higher is better. Each number is the middle of
 | Elysia 1.4 | 237 | 93 | 51 |
 | Hono 5.0 + Zod | 237 | 101 | 83 |
 
-Runs can differ by 10%, so read close numbers as a tie. That means Text on Bun, and Wayu and Fastify on Node. In the POST on Node, Fastify was 6% ahead. We tested Elysia 2 without its optional build plugin. In a real service, the database usually matters far more than any of this.
+Runs can differ by 10%, so read close numbers as a tie. On Node, that is Wayu and Fastify, although Fastify was 6% ahead in the POST. On Bun, it is all of Text, and Wayu and Elysia 2 in the POST. We tested Elysia 2 without its optional build plugin. In a real service, the database usually matters far more than any of this.
 
 | Typed server and client | Type check, 300 routes | 1,000 routes | Memory, 1,000 routes | Bundle, gzip |
 |---|--:|--:|--:|--:|
