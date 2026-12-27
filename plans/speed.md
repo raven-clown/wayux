@@ -49,6 +49,8 @@ Write the gap of each cell in microseconds, and the 3 largest causes, under "Fin
 **Closed without a code change.** The idea was a writer, built at startup from the reply schema with closures. It walks the value once, keeps only the declared fields and writes the JSON text directly. A prototype was slower for most replies on Bun and Node 26, and gave mixed results on Node 22. The numbers are under "Findings".
 
 ## S-4 Node: fewer objects per request
+**Done, in another file than planned.** The gap on GET came from the object that holds the query, in `src/http/input.ts`. The places below gave no gain. The numbers are under "Findings".
+
 **Files:** `src/runtime/node.ts`
 
 Use what S-1 found. Likely places: the `NodeSource` object, the Promise and listeners of the body read, header objects in `send()`, `Buffer.byteLength`, and `writeHead` with an object instead of a flat array.
@@ -149,3 +151,16 @@ Elysia 1.4 does not prebuild the `GET /` reply. It spends 2.7% in `Response`, li
 - A second prototype left out `min`, `max`, `format` and the list of problems, so it did less than a real writer must do. It saved up to 0.16 us for an object with 10 fields and up to 12% for a list on Node. On Bun, a list still took 2.5 to 3.1 times as long as today.
 - A writer for some runtimes or replies only would mean two versions of the code that drops undeclared fields. The gain is too small for that risk.
 - A cheaper loop in the clean step, with `JSON.stringify` as it is, gave no clear gain on Node and was a little slower on Bun.
+
+**S-4: the query object was slow**
+
+27 December 2026, in Docker on the same computer as S-1, with the server and `wrk` on two separate cores. Thousands of requests per second, middle of 4 runs, before / after / Fastify 5.12:
+
+| | Text | GET | POST |
+|---|--:|--:|--:|
+| Node 26.15 | 98 / 97 / 94 | 71 / 83 / 85 | 44 / 44 / 46 |
+| Node 22.24 | 61 / 61 / 58 | 50 / 55 / 55 | 34 / 34 / 35 |
+
+- `Object.create(null)` gives an object that V8 keeps as a hash table. Filling and reading it cost about 0.4 us in `overhead.mjs` and up to 2 us under load. An object made by a constructor with an empty prototype is just as safe and stays fast. All three columns are now ties or a lead (under 5%).
+- `writeHead` with an object and our own `content-length` is already the fastest way to send. A flat array was about 5% slower. Without `content-length`, Node sends the body in pieces, and that was about 30% slower.
+- Reading the body with one promise instead of four gave no gain, so that code stays as it was.
