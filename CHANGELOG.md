@@ -1,16 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.1
+
+Wayu does less work per request on Node and Bun. Try it with `npm i wayux@next`. Two things can change for you. If your client code finds a network error with `if (!result.headers)`, change it to `if (result.error?.code === 'network')`. A wrong date that used to pass a `date` or `date-time` format now gives a 422. In a reply with `returns` it gives a 500.
 
 ### Changed
 
 - Client results always include a `Headers` instance (empty after a network error) instead of `Headers | null`.
-- Routes with a query are faster on Node: 17% more requests per second on Node 26 and 10% more on Node 22, for a small GET.
-- Paths without params are faster on Bun, because Bun's own server finds them: 14% more requests per second for a short text. This needs Bun 1.2.3 or newer. Older versions work as before.
+- Routes with a query are faster on Node. A small GET handles 17% more requests per second on Node 26, and 10% more on Node 22.
+- Plain text replies are faster on Bun: 14% more requests per second for a short reply. From Bun 1.2.3, Bun's own server also finds the paths without params.
 
 ### Fixed
 
 - The `date` and `date-time` formats in `t.string` reject invalid dates, times and UTC offsets, such as February 30 or `25:00`. This also applies to replies with `returns` and to events.
+- Bun: a request without a `Host` header keeps its path and query.
 
 ## 0.1.3
 

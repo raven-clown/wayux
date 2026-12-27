@@ -161,9 +161,10 @@ Elysia 1.4 does not prebuild the `GET /` reply. It spends 2.7% in `Response`, li
 | Node 26.15 | 98 / 97 / 94 | 71 / 83 / 85 | 44 / 44 / 46 |
 | Node 22.24 | 61 / 61 / 58 | 50 / 55 / 55 | 34 / 34 / 35 |
 
-- `Object.create(null)` gives an object that V8 keeps as a hash table. Filling and reading it cost about 0.4 us in `overhead.mjs` and up to 2 us under load. An object made by a constructor with an empty prototype is just as safe and stays fast. All three columns are now ties or a lead (under 5%).
-- `writeHead` with an object and our own `content-length` is already the fastest way to send. A flat array was about 5% slower. Without `content-length`, Node sends the body in pieces, and that was about 30% slower.
-- Reading the body with one promise instead of four gave no gain, so that code stays as it was.
+- V8 keeps an object from `Object.create(null)` as a hash table. Filling and reading it cost about 0.4 us in `overhead.mjs`, and up to 2 us under load.
+- An object made by a constructor with an empty prototype is just as safe and stays fast. All three columns are now ties or a lead (under 5%).
+- `writeHead` with an object and our own `content-length` is already the fastest way to send. A flat array was about 5% slower. Without `content-length`, Node sends the body in pieces, which was about 30% slower.
+- Reading the body with one promise instead of four gave no gain, so we did not change that code.
 
 **S-5 and S-6: Bun finds the path, and plain text needs no headers**
 
@@ -176,16 +177,23 @@ Elysia 1.4 does not prebuild the `GET /` reply. It spends 2.7% in `Response`, li
 | Hono 5.0 | 252 | 103 | 83 |
 | Elysia 2.0 rc | 233 | 136 | 78 |
 
-- When Bun finds a path in its `routes` table, we already know the path. Then `request.url` is only read for a query.
-- Bun's server adds `text/plain;charset=utf-8` to a text body by itself, and a Response without headers takes 0.05 us instead of 0.17. Only our own server on Bun does this. A Response from `app.fetch` still has the header, because the code that called it may read it.
-- `Response.json` saves about 0.1 us, but it changes the type to `application/json;charset=utf-8`. One shared `Headers` for all JSON replies saves 0.04 us, under 1% of a request. Both were left out.
+- When Bun finds a path in its `routes` table, Wayu already knows the path. It then reads `request.url` only for a query.
+- Bun's server adds `text/plain;charset=utf-8` to a text body by itself. A Response without headers takes 0.05 us instead of 0.17.
+- Only our own server on Bun leaves this header out. A Response from `app.fetch` still has it, because the code that called `app.fetch` may read it.
+- `Response.json` saves about 0.1 us, but it changes the type to `application/json;charset=utf-8`. One shared `Headers` for all JSON replies saves 0.04 us, under 1% of a request. We left both out.
 - The found path still goes through one `Map` lookup in our router. That keeps 404, 405 and HEAD in one place.
 - Deno and Workers do the same work as before. `overhead.mjs` shows no change there or on Node.
 
 **S-7: one column misses the target**
 
-27 December 2026, the tables in the README. In the POST on Node 26, Fastify is 6% ahead (52 against 49), just over the 5% we aimed for. A second run of only that route, 6 times each, gave 4%. Everywhere else no rival is more than 5% ahead.
+27 December 2026, the tables in the README. In the POST on Node 26, Fastify is 6% ahead (52 against 49). That is just over our target of 5%. We ran only that route again, 6 times each, and Fastify was 4% ahead. In every other column, no rival is more than 5% ahead.
 
-Tried for the POST and left out, because none gave a gain over the noise: one promise instead of four, `on` instead of `once` for the body events, and `utf8Slice` instead of `TextDecoder`. In the profile, the parts of Wayu that cost more than Fastify are the promises and the memory they leave behind.
+We tried three changes for the POST. None gave a gain over the noise, so we left them out:
 
-This run used a desktop computer. The one before it used a 2-core cloud machine with Node 22 and Bun 1.4, so do not compare the two.
+- one promise instead of four
+- `on` instead of `once` for the body events
+- `utf8Slice` instead of `TextDecoder`
+
+In the profile, two parts of Wayu cost more than in Fastify: the promises, and the memory they leave behind.
+
+This run used a desktop computer. The run before it used a 2-core cloud machine with Node 22 and Bun 1.4. Do not compare the two.

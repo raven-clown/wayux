@@ -113,7 +113,7 @@ On SIGTERM the app turns not ready, keeps serving for 5 seconds while load balan
 
 ## Benchmarks
 
-Thousands of requests per second, higher is better. Median of 3 runs on 27 December 2026, in Docker on a desktop computer (Core i7-14700): one core for the server, one for `wrk` with 64 connections. "GET" validates a path param and a query value. "POST" validates a JSON body. The reply is checked against a schema too, except in NestJS, which does not do that by itself.
+Thousands of requests per second, higher is better. Each number is the middle of 3 runs on 27 December 2026. We used Docker on a desktop computer (Core i7-14700). The server had one core, and `wrk` had another, with 64 connections. "GET" validates a path param and a query value. "POST" validates a JSON body. The frameworks also check the reply against a schema. Only NestJS does not, because it does not do that by itself.
 
 | Node 26 | Text | GET | POST |
 |---|--:|--:|--:|
@@ -133,7 +133,7 @@ Thousands of requests per second, higher is better. Median of 3 runs on 27 Decem
 | Elysia 1.4 | 237 | 93 | 51 |
 | Hono 5.0 + Zod | 237 | 101 | 83 |
 
-Runs can differ by 10%, so read close numbers as a tie: Text on Bun, and Wayu and Fastify on Node. In the POST on Node, Fastify was 6% ahead. Elysia 2 was tested without its optional build plugin. In a real service the database usually matters far more than any of this.
+Runs can differ by 10%, so read close numbers as a tie. That means Text on Bun, and Wayu and Fastify on Node. In the POST on Node, Fastify was 6% ahead. We tested Elysia 2 without its optional build plugin. In a real service, the database usually matters far more than any of this.
 
 | Typed server and client | Type check, 300 routes | 1,000 routes | Memory, 1,000 routes | Bundle, gzip |
 |---|--:|--:|--:|--:|
@@ -142,11 +142,11 @@ Runs can differ by 10%, so read close numbers as a tie: Text on Bun, and Wayu an
 | Elysia 2.0-rc.10 | 2.8 s | 9.1 s | 672 MB | 115 KB |
 | Hono 5.0 + Zod | 4.7 s | 19.6 s | 1,459 MB | 35 KB |
 
-This last table is older: TypeScript 5.9 on 20 December 2026, on a 2-core cloud machine. The programs are in [`benchmarks`](benchmarks).
+This last table is older. It is from 20 December 2026, with TypeScript 5.9 on a 2-core cloud machine. The programs are in [`benchmarks`](benchmarks).
 
 ## When to choose something else
 
-- **Fastify** for a large set of proven plugins, with the same speed on Node.
+- **Fastify** for a large set of proven plugins, with about the same speed on Node.
 - **NestJS** for dependency injection, or Kafka, NATS, RabbitMQ and gRPC today.
 - **Encore** if you want your cloud infrastructure created from code.
 - **Hono or Elysia** if you need WebSockets, which Wayu does not have yet.
