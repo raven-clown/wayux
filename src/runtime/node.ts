@@ -160,6 +160,8 @@ function writable(out: ServerResponse): Promise<void> {
 
 /** Path and query of a request line. Null when Node let through a target that is no URL. */
 function targetOf(url: string): string | null {
+  // Only a broken client sends a fragment, and servers do not agree on where the path ends then.
+  if (url.includes('#')) return null
   if (url.startsWith('/')) return url
   try {
     const { pathname, search } = new URL(url, 'http://localhost') // "http://host/path" or "*"

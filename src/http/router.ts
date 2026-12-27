@@ -11,12 +11,19 @@ const createNode = <T>(): Node<T> => ({ text: new Map(), param: null, wildcard: 
 export class Router<T> {
   readonly #exact = new Map<string, T>()
   readonly #root = createNode<T>()
+  readonly #toText: (text: string) => string
+
+  /** `toText` changes the fixed parts of a route path before they are compared. */
+  constructor(toText = (text: string) => text) {
+    this.#toText = toText
+  }
 
   /** Returns the value for a path, creating it when needed. */
   add(path: string, create: () => T): T {
     if (/[:*]/.test(path)) return this.#addPattern(path, create)
-    const value = this.#exact.get(path) ?? create()
-    this.#exact.set(path, value)
+    const text = this.#toText(path)
+    const value = this.#exact.get(text) ?? create()
+    this.#exact.set(text, value)
     return value
   }
 
@@ -34,7 +41,9 @@ export class Router<T> {
         node.wildcard ??= create()
         return node.wildcard
       }
-      node = part.startsWith(':') ? paramNode(node, part, path) : textNode(node, part, path)
+      node = part.startsWith(':')
+        ? paramNode(node, part, path)
+        : textNode(node, part, path, this.#toText)
     }
     node.value ??= create()
     return node.value
@@ -47,10 +56,16 @@ function paramNode<T>(node: Node<T>, part: string, path: string): Node<T> {
   return node.param
 }
 
-function textNode<T>(node: Node<T>, part: string, path: string): Node<T> {
+function textNode<T>(
+  node: Node<T>,
+  part: string,
+  path: string,
+  toText: (text: string) => string,
+): Node<T> {
   if (/[:*]/.test(part)) throw new Error(`${path}: ":" and "*" must start a path segment`)
-  const next = node.text.get(part) ?? createNode<T>()
-  node.text.set(part, next)
+  const text = toText(part)
+  const next = node.text.get(text) ?? createNode<T>()
+  node.text.set(text, next)
   return next
 }
 

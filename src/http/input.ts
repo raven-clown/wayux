@@ -50,12 +50,20 @@ export function paramReader(path: string, shape: Shape = {}, name = path) {
 
 function decode(raw: string, key: string): string {
   if (!raw.includes('%')) return raw
+  // Decoded, it would look like a slash that middleware has seen in the path. `\` is one on Windows.
+  if (key === '*' && /%(2F|5C)/.test(raw)) {
+    throw badPath(key, 'cannot contain an encoded slash or backslash')
+  }
   try {
     return decodeURIComponent(raw)
   } catch {
-    const issues = [{ in: 'params', path: [key], message: 'is not valid URL text' }]
-    throw new Fail('invalid_request', 422, 'The path is not valid', { issues })
+    throw badPath(key, 'is not valid URL text')
   }
+}
+
+function badPath(key: string, message: string): Fail {
+  const issues = [{ in: 'params', path: [key], message }]
+  return new Fail('invalid_request', 422, 'The path is not valid', { issues })
 }
 
 // --- query ------------------------------------------------------------------
