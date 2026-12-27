@@ -38,8 +38,8 @@ Take the first open task, finish it in one commit, tick it, and repeat. Skip a t
 - [x] S-2 A speed check in CI
 - [x] S-3 Clean and write a reply in one pass: tried, not faster, so nothing changed
 - [x] S-4 Node: fewer objects per request
-- [ ] S-5 Web runtimes: less work per request
-- [ ] S-6 Bun finds fixed paths itself
+- [x] S-5 Web runtimes: less work per request
+- [x] S-6 Bun finds fixed paths itself
 - [ ] S-7 Run the benchmark again
 
 ### D: easy to use, v0.2, 11 to 24 January ([details](plans/dx.md))

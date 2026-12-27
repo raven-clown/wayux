@@ -1,3 +1,4 @@
+import type { Maybe } from '../base/promise.ts'
 import type { Reply, Source } from './context.ts'
 import { tooLarge } from './errors.ts'
 
@@ -5,13 +6,16 @@ import { tooLarge } from './errors.ts'
 export class WebSource implements Source {
   readonly request: Request
   readonly method: string
-  readonly target: string
   readonly ip = undefined
 
   constructor(request: Request) {
     this.request = request
     this.method = request.method
-    this.target = targetOf(request.url)
+  }
+
+  // Bun builds the text of `request.url` on every read, so only read it when needed.
+  get target() {
+    return targetOf(this.request.url)
   }
 
   get signal() {
@@ -74,6 +78,22 @@ export const discard = (stream: ReadableStream) => void stream.cancel().catch(()
 
 /** Replies that send their body bit by bit. Asking a Response for its `body` is slow on Bun. */
 export const streaming = new WeakSet<Response>()
+
+type Fetch = (request: Request) => Maybe<Response>
+/**
+ * From `app.fetch` to a faster one for Bun's server. With a path, it only answers that path.
+ * Tied to the function itself, so an app with another `fetch` around ours keeps that one.
+ */
+export const bunFetch = new WeakMap<Fetch, (path?: string) => Fetch>()
+
+export const PLAIN_TEXT = 'text/plain;charset=utf-8'
+
+/** Bun's server adds this type by itself, and a Response without headers is much cheaper. */
+export function isPlainText({ status, headers, body }: Reply): boolean {
+  if (status !== 200 || typeof body !== 'string' || !body) return false
+  for (const name in headers) if (name !== 'content-type') return false
+  return headers['content-type'] === PLAIN_TEXT
+}
 
 export function toResponse(reply: Reply, method: string): Response {
   const { status, headers } = reply

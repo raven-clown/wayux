@@ -40,20 +40,30 @@ export class Context {
   /** The matched pattern, such as `/users/:id`. */
   route: string | undefined = undefined
   readonly path: string
-  /** Raw query string without the `?`. */
-  readonly search: string
+  /** @internal */ _search: string | undefined = undefined
   /** @internal */ _source: Source
   /** @internal */ _errors: ErrorMap = NO_ERRORS
   /** @internal */ _headers: Record<string, HeaderValue> | null = null
   /** @internal */ _after: AfterHook[] | null = null
   /** @internal */ _trace: string | undefined = undefined
 
-  constructor(source: Source) {
+  /** `path` is for a runtime that already knows it. */
+  constructor(source: Source, path?: string) {
+    this._source = source
+    if (path !== undefined) {
+      this.path = path
+      return
+    }
     const { target } = source
     const mark = target.indexOf('?')
-    this._source = source
     this.path = mark < 0 ? target : target.slice(0, mark)
-    this.search = mark < 0 ? '' : target.slice(mark + 1)
+    this._search = searchOf(target)
+  }
+
+  /** Raw query string without the `?`. */
+  get search(): string {
+    this._search ??= searchOf(this._source.target)
+    return this._search
   }
 
   get method(): string {
@@ -108,6 +118,11 @@ export class Context {
     if (!status) throw new TypeError(`Error code "${code}" is not declared in "errors"`)
     return new Fail(code, status, detail)
   }
+}
+
+function searchOf(target: string): string {
+  const mark = target.indexOf('?')
+  return mark < 0 ? '' : target.slice(mark + 1)
 }
 
 const sample = new Context({ target: '/' } as Source)

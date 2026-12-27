@@ -6,6 +6,7 @@
 
 - Client results always include a `Headers` instance (empty after a network error) instead of `Headers | null`.
 - Routes with a query are faster on Node: 17% more requests per second on Node 26 and 10% more on Node 22, for a small GET.
+- Paths without params are faster on Bun, because Bun's own server finds them: 14% more requests per second for a short text. This needs Bun 1.2.3 or newer. Older versions work as before.
 
 ### Fixed
 

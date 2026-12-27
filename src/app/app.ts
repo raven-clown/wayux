@@ -10,7 +10,7 @@ import { finish, problemReply } from '../http/reply.ts'
 import { flatten, type RouteItem, type RouteOf } from '../http/route.ts'
 import type { AnyRoute } from '../http/route-types.ts'
 import { Router } from '../http/router.ts'
-import { discard, toResponse, WebSource } from '../http/web.ts'
+import { bunFetch, discard, isPlainText, toResponse, WebSource } from '../http/web.ts'
 import { createLifecycle, type Readiness } from './lifecycle.ts'
 import type { Module } from './module.ts'
 import { docRoutes, type OpenApiInfo, openapi } from './openapi.ts'
@@ -121,8 +121,8 @@ export function createApp<
     }
   }
 
-  const handle = (source: Source): Maybe<Reply> => {
-    const c = new Context(source)
+  const handle = (source: Source, path?: string): Maybe<Reply> => {
+    const c = new Context(source, path)
     if (!watch.request.length) return respond(c)
     const start = performance.now()
     const done = (reply: Reply) => {
@@ -140,21 +140,28 @@ export function createApp<
     return problemReply(internalError())
   }
 
+  const createFetch = (isBun: boolean, path?: string) => (request: Request) => {
+    const source = new WebSource(request)
+    const { method } = source
+    const send = (reply: Reply) => {
+      if (isBun && method !== 'HEAD' && isPlainText(reply))
+        return new Response(reply.body as string)
+      try {
+        return toResponse(reply, method)
+      } catch (error) {
+        return toResponse(unsendable(error, source, reply), method)
+      }
+    }
+    const reply = handle(source, path)
+    return isPromise(reply) ? reply.then(send) : send(reply)
+  }
+  const fetch = createFetch(false)
+  bunFetch.set(fetch, (path) => createFetch(true, path))
+
   return {
     routes,
-    handle,
-    fetch(request) {
-      const source = new WebSource(request)
-      const send = (reply: Reply) => {
-        try {
-          return toResponse(reply, request.method)
-        } catch (error) {
-          return toResponse(unsendable(error, source, reply), request.method)
-        }
-      }
-      const reply = handle(source)
-      return isPromise(reply) ? reply.then(send) : send(reply)
-    },
+    handle: (source) => handle(source),
+    fetch,
     _unsendable: unsendable,
     openapi: (info) => openapi(routes, info ?? (docs || undefined)),
     ...lifecycle,
