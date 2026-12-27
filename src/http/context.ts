@@ -51,8 +51,8 @@ export class Context {
   /** @internal */ _after: AfterHook[] | null = null
   /** @internal */ _trace: string | undefined = undefined
 
-  /** `path` is for a runtime that already knows it. */
-  constructor(source: Source, path?: string) {
+  /** `path` is for a runtime that already knows it. `usual` holds paths that need no check. */
+  constructor(source: Source, path?: string, usual?: ReadonlySet<string>) {
     this._source = source
     if (path !== undefined) {
       this.path = path
@@ -61,9 +61,9 @@ export class Context {
     const { target } = source
     const mark = target.indexOf('?')
     const written = mark < 0 ? target : target.slice(0, mark)
-    if (isUnusual(written)) this._raw = written
+    this._search = mark < 0 ? '' : target.slice(mark + 1)
+    if (!usual?.has(written) && isUnusual(written)) this._raw = written
     this.path = this._raw === undefined ? written : cleanPath(written)
-    this._search = searchOf(target)
   }
 
   /** Raw query string without the `?`. */

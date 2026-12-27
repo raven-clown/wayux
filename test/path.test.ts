@@ -86,6 +86,29 @@ test('a route written with encoded letters gets no new paths', async () => {
   assert.equal(await ask('/other'), 'page:other')
 })
 
+test('a path that is written like its route is checked too', async () => {
+  const seen: string[] = []
+  const note = middleware((c) => void seen.push(`${c.path} ${c.search}`))
+  const paths = ['/plain', '/a%40b', '/a"b', '/a/../b', '/a#b', '/a?b', '/:x'] as const
+  const app = createApp({ use: [note], routes: paths.map((path) => route.get(path, () => path)) })
+  const statuses: number[] = []
+  for (const target of [...paths, '/plain?q=1']) {
+    const source = { method: 'GET', target, header: () => null } as unknown as Source
+    statuses.push((await app.handle(source)).status)
+  }
+  assert.deepEqual(seen, [
+    '/plain ',
+    '/a@b ',
+    '/a%22b ',
+    '/a/../b ',
+    '/a#b ',
+    '/a b',
+    '/:x ',
+    '/plain q=1',
+  ])
+  assert.deepEqual(statuses, [200, 200, 200, 400, 200, 200, 200, 200])
+})
+
 test('a broken percent sign never reaches a handler', async () => {
   for (const path of ['/files/%zz', '/files/%', '/files/%ff', '/disk/a/%7'])
     assert.equal((await http(echo, path)).status, 422, path)

@@ -6,7 +6,7 @@ import { compile } from '../http/compile.ts'
 import { Context, type Reply, type Source } from '../http/context.ts'
 import { Fail, internalError } from '../http/errors.ts'
 import type { AnyMiddleware } from '../http/middleware.ts'
-import { cleanPath, isUnclear } from '../http/path.ts'
+import { cleanPath, isUnclear, isUnusual } from '../http/path.ts'
 import { finish, problemReply } from '../http/reply.ts'
 import { flatten, type RouteItem, type RouteOf } from '../http/route.ts'
 import type { AnyRoute } from '../http/route-types.ts'
@@ -96,6 +96,7 @@ export function createApp<
   })
 
   const all = docs ? [...routes, ...docRoutes(routes, docs)] : routes
+  const usual = new Set(all.map((r) => r.path).filter((path) => !isUnusual(path)))
   const findRunner = createFinder(all, use, (r) => compile(r, use, bodyLimit, report))
 
   const respond = (c: Context): Maybe<Reply> => {
@@ -123,7 +124,7 @@ export function createApp<
   }
 
   const handle = (source: Source, path?: string): Maybe<Reply> => {
-    const c = new Context(source, path)
+    const c = new Context(source, path, usual)
     if (!watch.request.length) return respond(c)
     const start = performance.now()
     const done = (reply: Reply) => {
