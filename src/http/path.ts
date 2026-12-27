@@ -18,7 +18,7 @@ export function cleanPath(path: string): string {
 }
 
 /** False for almost every path. Only the others need the two functions around this one. */
-export const isUnusual = (path: string) => /[^!$&-\-/-;=@-[\]_a-z|~]/.test(path)
+export const isUnusual = (path: string) => /[^\w!$&'()*+,\-/:;=@[\]|~]/.test(path)
 
 /** Two servers can read such a path in two ways. No browser sends one. */
 export const isUnclear = (raw: string, clean: string) =>
