@@ -181,3 +181,11 @@ Elysia 1.4 does not prebuild the `GET /` reply. It spends 2.7% in `Response`, li
 - `Response.json` saves about 0.1 us, but it changes the type to `application/json;charset=utf-8`. One shared `Headers` for all JSON replies saves 0.04 us, under 1% of a request. Both were left out.
 - The found path still goes through one `Map` lookup in our router. That keeps 404, 405 and HEAD in one place.
 - Deno and Workers do the same work as before. `overhead.mjs` shows no change there or on Node.
+
+**S-7: one column misses the target**
+
+27 December 2026, the tables in the README. In the POST on Node 26, Fastify is 6% ahead (52 against 49), just over the 5% we aimed for. A second run of only that route, 6 times each, gave 4%. Everywhere else no rival is more than 5% ahead.
+
+Tried for the POST and left out, because none gave a gain over the noise: one promise instead of four, `on` instead of `once` for the body events, and `utf8Slice` instead of `TextDecoder`. In the profile, the parts of Wayu that cost more than Fastify are the promises and the memory they leave behind.
+
+This run used a desktop computer. The one before it used a 2-core cloud machine with Node 22 and Bun 1.4, so do not compare the two.

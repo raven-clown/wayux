@@ -40,7 +40,7 @@ Take the first open task, finish it in one commit, tick it, and repeat. Skip a t
 - [x] S-4 Node: fewer objects per request
 - [x] S-5 Web runtimes: less work per request
 - [x] S-6 Bun finds fixed paths itself
-- [ ] S-7 Run the benchmark again
+- [x] S-7 Run the benchmark again: Fastify is 6% ahead in the POST on Node, all else is within 5% or won
 
 ### D: easy to use, v0.2, 11 to 24 January ([details](plans/dx.md))
 - [ ] D-1 `status` for the success reply
