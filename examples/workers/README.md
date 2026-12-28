@@ -4,7 +4,7 @@ A small wayux app on Cloudflare Workers. `src/index.ts` exports the app, and Wor
 
 ## Run it on your computer
 
-From this folder:
+You need Node 22.19 or newer, because Wrangler does. From this folder:
 
 ```sh
 npm install
@@ -19,7 +19,7 @@ curl localhost:8787/hello/mali
 node client.ts                    # the same call with the typed client
 ```
 
-Node 22.18 or newer runs the `.ts` file as it is. On Node 22.6 to 22.17, add `--experimental-strip-types`. Set `API_URL` to call another address, such as the deployed one.
+Set `API_URL` to call another address, such as the deployed one.
 
 Wrangler warns about packages such as `node:stream`. That is fine here: only `serve` needs them, and this app does not call it.
 

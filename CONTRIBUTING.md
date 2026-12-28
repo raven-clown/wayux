@@ -37,7 +37,7 @@ Each of these lives in its own file and needs no change to the core:
 
 - **Brokers:** others than Kafka, NATS and RabbitMQ, which are in the plan. Implement `Broker` from `src/events/broker.ts` and pass `contract()` from `test/support/contract.ts`. Both change in task M1-2, so wait for that one.
 - **Extras:** sessions, compression, ETags.
-- **Examples:** Cloudflare Workers, a React front end, a database library.
+- **Examples:** a React front end, a database library.
 
 ## What we say no to
 
