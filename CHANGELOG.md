@@ -1,10 +1,44 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.2
+
+The fixes of 0.1.4 for `npm i wayux@next`. Please update if your middleware reads `c.path`. Most apps need no change. Look at your routes if you use `*`, or if a fixed route such as `/users/@me` stands next to `/users/:name`.
+
+### Security
+
+- `c.path` has one form for each path, also in `onRequest`. Letters, digits and signs such as `@` are never encoded. Spaces, text outside ASCII and signs such as `/`, `?` and `%` always are, in capitals: `%2F`.
+- A `*` param with an encoded slash or backslash gives a 422. A `:param` still accepts both.
+- An encoded path that belongs to a fixed route in its plain form gives a 404. With the routes `/users/@me` and `/users/:name`, a call for the name `@me` is such a path. It used to reach `/users/:name`. The plain path gives a 404 too when the fixed route is written encoded, such as `/users/%40me`.
+- A path that servers can read in two ways gives a 400, such as one with a `..` segment that the client left in. On Node a `#` in the URL does too. Browsers and `fetch` only send one when the URL has a `%` that is not encoded, such as `/100%/a b`.
+- Two routes that only differ in encoding, such as `/a@b` and `/a%40b`, count as the same route. The app does not start with both.
+
+## 0.2.0-beta.1
+
+Wayu does less work per request on Node and Bun. Try it with `npm i wayux@next`. Two things can change for you. If your client code finds a network error with `if (!result.headers)`, change it to `if (result.error?.code === 'network')`. A wrong date that used to pass a `date` or `date-time` format now gives a 422. In a reply with `returns` it gives a 500.
 
 ### Changed
 
 - Client results always include a `Headers` instance (empty after a network error) instead of `Headers | null`.
+- Routes with a query are faster on Node. A small GET handles 17% more requests per second on Node 26, and 10% more on Node 22.
+- Plain text replies are faster on Bun: 14% more requests per second for a short reply. From Bun 1.2.3, Bun's own server also finds the paths without params.
+
+### Fixed
+
+- The `date` and `date-time` formats in `t.string` reject invalid dates, times and UTC offsets, such as February 30 or `25:00`. This also applies to replies with `returns` and to events.
+- Bun: a request without a `Host` header keeps its path and query.
+
+## 0.1.4
+
+Please update if your middleware reads `c.path`. Most apps need no change. Look at your routes if you use `*`, or if a fixed route such as `/users/@me` stands next to `/users/:name`.
+
+### Security
+
+- `c.path` has one form for each path, also in `onRequest`. Letters, digits and signs such as `@` are never encoded. Spaces, text outside ASCII and signs such as `/`, `?` and `%` always are, in capitals: `%2F`.
+- A `*` param with an encoded slash or backslash gives a 422. A `:param` still accepts both.
+- An encoded path that belongs to a fixed route in its plain form gives a 404. With the routes `/users/@me` and `/users/:name`, a call for the name `@me` is such a path. It used to reach `/users/:name`. The plain path gives a 404 too when the fixed route is written encoded, such as `/users/%40me`.
+- A path that servers can read in two ways gives a 400, such as one with a `..` segment that the client left in. On Node a `#` in the URL does too. Browsers and `fetch` only send one when the URL has a `%` that is not encoded, such as `/100%/a b`.
+- Two routes that only differ in encoding, such as `/a@b` and `/a%40b`, count as the same route. The app does not start with both.
+- Bun: a request without a `Host` header keeps its path and query.
 
 ## 0.1.3
 

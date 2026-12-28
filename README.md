@@ -113,27 +113,27 @@ On SIGTERM the app turns not ready, keeps serving for 5 seconds while load balan
 
 ## Benchmarks
 
-Thousands of requests per second, higher is better. Median of 3 runs on a 2-core cloud machine: one core for the server, one for `wrk` with 64 connections. "GET" validates a path param and a query value. "POST" validates a JSON body. The reply is checked against a schema too, except in NestJS, which does not do that by itself.
+Thousands of requests per second, higher is better. Each number is the middle of 3 runs on 27 December 2026. We used Docker on a desktop computer (Core i7-14700). The server had one core, and `wrk` had another, with 64 connections. "GET" validates a path param and a query value. "POST" validates a JSON body. The frameworks also check the reply against a schema. Only NestJS does not, because it does not do that by itself.
 
-| Node 22 | Text | GET | POST |
+| Node 26 | Text | GET | POST |
 |---|--:|--:|--:|
-| **Wayu 0.1** | 95 | 78 | 69 |
-| Fastify 5.12 | 93 | **92** | **77** |
-| Hono 5.0 + Zod | 91 | 47 | 36 |
-| Elysia 1.4 | 89 | 50 | 20 |
-| Elysia 2.0-rc.10 | 89 | 34 | 27 |
-| Koa 3.3 + Zod | 54 | 38 | 25 |
-| NestJS 12.7 (Fastify) | 48 | 22 | 17 |
-| Express 5.3 + Zod | 13 | 13 | 11 |
+| **Wayu 0.2** | **104** | 83 | 49 |
+| Fastify 5.12 | 100 | **86** | **52** |
+| Hono 5.0 + Zod | 95 | 38 | 35 |
+| Elysia 2.0-rc.13 | 88 | 44 | 33 |
+| Elysia 1.4 | 72 | 35 | 18 |
+| NestJS 12.7 (Fastify) | 59 | 31 | 21 |
+| Koa 3.3 + Zod | 47 | 35 | 27 |
+| Express 5.3 + Zod | 35 | 32 | 24 |
 
-| Bun 1.4 | Text | GET | POST |
+| Bun 1.5 | Text | GET | POST |
 |---|--:|--:|--:|
-| **Wayu 0.1** | 142 | **114** | **90** |
-| Elysia 2.0-rc.10 | 161 | 102 | 84 |
-| Elysia 1.4 | **185** | 96 | 64 |
-| Hono 5.0 + Zod | 153 | 84 | 79 |
+| **Wayu 0.2** | **239** | **160** | 91 |
+| Elysia 2.0-rc.13 | 237 | 122 | **93** |
+| Elysia 1.4 | 237 | 93 | 51 |
+| Hono 5.0 + Zod | 237 | 101 | 83 |
 
-Runs differ by 10% or more, so read close numbers as a tie. Elysia 2 was tested without its optional build plugin. In a real service the database usually matters far more than any of this.
+Runs can differ by 10%, so read close numbers as a tie. On Node, that is Wayu and Fastify, although Fastify was 6% ahead in the POST. On Bun, it is all of Text, and Wayu and Elysia 2 in the POST. We tested Elysia 2 without its optional build plugin. In a real service, the database usually matters far more than any of this.
 
 | Typed server and client | Type check, 300 routes | 1,000 routes | Memory, 1,000 routes | Bundle, gzip |
 |---|--:|--:|--:|--:|
@@ -142,11 +142,11 @@ Runs differ by 10% or more, so read close numbers as a tie. Elysia 2 was tested 
 | Elysia 2.0-rc.10 | 2.8 s | 9.1 s | 672 MB | 115 KB |
 | Hono 5.0 + Zod | 4.7 s | 19.6 s | 1,459 MB | 35 KB |
 
-Measured with TypeScript 5.9 on 20 December 2026. The code was reorganized after that. The time Wayu itself needs per request stayed within 0.2 microseconds, so the tables were not run again. The programs are in [`benchmarks`](benchmarks).
+This last table is older. It is from 20 December 2026, with TypeScript 5.9 on a 2-core cloud machine. The programs are in [`benchmarks`](benchmarks).
 
 ## When to choose something else
 
-- **Fastify** for the fastest Node server and a large set of proven plugins.
+- **Fastify** for a large set of proven plugins, with about the same speed on Node.
 - **NestJS** for dependency injection, or Kafka, NATS, RabbitMQ and gRPC today.
 - **Encore** if you want your cloud infrastructure created from code.
 - **Hono or Elysia** if you need WebSockets, which Wayu does not have yet.

@@ -50,7 +50,7 @@ bash run.sh node wayu fastify hono elysia1 elysia2
 bash run.sh bun wayu elysia1 elysia2 hono
 ```
 
-The server gets core 0 and `wrk` gets core 1, with 64 connections. Each framework runs 3 times. Use the middle number. Runs can differ by 10%, so read close numbers as a tie.
+The server gets core 0 and `wrk` gets core 1, with 64 connections. On a processor with two threads per core, those two are often the same core. Then pick others: `APP_CORE=2 LOAD_CORE=4 bash run.sh ...`. `profile.sh` takes them too. `lscpu -e` shows which belong together. Each framework runs 3 times. Use the middle number. Runs can differ by 10%, so read close numbers as a tie.
 
 ## Where the time goes
 

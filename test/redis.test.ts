@@ -8,23 +8,26 @@ import { until } from './support/until.ts'
 
 const url = process.env.REDIS_URL
 
-test('events on Redis: same behaviour', { skip: !url }, async () => {
+// An open connection keeps the process alive, so a test that fails has to close it too.
+test('events on Redis: same behaviour', { skip: !url }, async (t) => {
   const redis = new Redis(url!)
+  t.after(() => redis.disconnect())
   await redis.flushall()
   await contract(
     () => redisBroker(new Redis(url!)),
     (g) => redis.xlen(`events:placed.dead.${g}`),
   )
   assert.equal((await redis.xpending('events:placed', 'b'))[0], 0)
-  redis.disconnect()
 })
 
 test('Redis: replicas share work, a dead process is taken over, a slow one is not, a killer event is buried', {
   skip: !url,
-}, async () => {
+}, async (t) => {
   const redis = new Redis(url!)
+  t.after(() => redis.disconnect())
   await redis.flushall()
   const bus = createBus(redisBroker(new Redis(url!)))
+  t.after(() => bus.broker.close())
   for (let id = 0; id < 20; id++) await bus.publish(Placed, { id })
   // A process read two events and died. The second event has already killed six processes.
   await redis.xgroup('CREATE', 'events:placed', 'w', '0')
@@ -59,6 +62,7 @@ test('Redis: replicas share work, a dead process is taken over, a slow one is no
       ],
     }),
   )
+  t.after(() => Promise.all(apps.map((a) => a.stop())))
   await Promise.all(apps.map((a) => a.start()))
   await until(() => seen.length >= 19)
   await new Promise((r) => setTimeout(r, 300))
@@ -68,22 +72,19 @@ test('Redis: replicas share work, a dead process is taken over, a slow one is no
   ) // each exactly once, 1 is buried
   assert.equal(new Set(seen.map((s) => s[0])).size, 2)
   assert.equal(await redis.xlen('events:placed.dead.w'), 1)
-  await Promise.all(apps.map((a) => a.stop()))
-  await bus.broker.close()
-  redis.disconnect()
 })
 
-test('Redis: any takeover time works, also an odd one', { skip: !url }, async () => {
+test('Redis: any takeover time works, also an odd one', { skip: !url }, async (t) => {
   const redis = new Redis(url!)
-  await redis.flushall()
   const bus = createBus(redisBroker(redis, { takeover: 125 }))
   const seen: number[] = []
   const app = createApp({
     bus,
     modules: [defineModule('odd', { consumers: [on(Placed, ({ id }) => void seen.push(id))] })],
   })
+  t.after(() => app.stop())
+  await redis.flushall()
   await app.start()
   await bus.publish(Placed, { id: 1 })
   await until(() => seen.length === 1, 2000)
-  await app.stop()
 })

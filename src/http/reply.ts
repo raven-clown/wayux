@@ -4,6 +4,7 @@ import type { SchemaLike } from '../schema/standard.ts'
 import type { Context, Reply } from './context.ts'
 import { type Fail, toProblem } from './errors.ts'
 import { isStream, streamReply } from './stream.ts'
+import { PLAIN_TEXT } from './web.ts'
 
 /** Tells the app about an error the client must not see. */
 export type Report = (error: unknown, c: Context) => void
@@ -21,7 +22,7 @@ export function sender(returns: SchemaLike | undefined, report: Report) {
       return { status: c.status === 200 ? 204 : c.status, headers: {}, body: null }
     }
     if (typeof value === 'string' && !schema) {
-      return reply(c.status, 'text/plain;charset=utf-8', value)
+      return reply(c.status, PLAIN_TEXT, value)
     }
     return reply(c.status, 'application/json', JSON.stringify(value))
   }

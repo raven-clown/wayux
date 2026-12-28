@@ -6,11 +6,12 @@ import { compile } from '../http/compile.ts'
 import { Context, type Reply, type Source } from '../http/context.ts'
 import { Fail, internalError } from '../http/errors.ts'
 import type { AnyMiddleware } from '../http/middleware.ts'
+import { cleanPath, isUnclear, isUnusual } from '../http/path.ts'
 import { finish, problemReply } from '../http/reply.ts'
 import { flatten, type RouteItem, type RouteOf } from '../http/route.ts'
 import type { AnyRoute } from '../http/route-types.ts'
 import { Router } from '../http/router.ts'
-import { discard, toResponse, WebSource } from '../http/web.ts'
+import { bunFetch, discard, isPlainText, toResponse, WebSource } from '../http/web.ts'
 import { createLifecycle, type Readiness } from './lifecycle.ts'
 import type { Module } from './module.ts'
 import { docRoutes, type OpenApiInfo, openapi } from './openapi.ts'
@@ -95,6 +96,7 @@ export function createApp<
   })
 
   const all = docs ? [...routes, ...docRoutes(routes, docs)] : routes
+  const usual = new Set(all.map((r) => r.path).filter((path) => !isUnusual(path)))
   const findRunner = createFinder(all, use, (r) => compile(r, use, bodyLimit, report))
 
   const respond = (c: Context): Maybe<Reply> => {
@@ -121,8 +123,8 @@ export function createApp<
     }
   }
 
-  const handle = (source: Source): Maybe<Reply> => {
-    const c = new Context(source)
+  const handle = (source: Source, path?: string): Maybe<Reply> => {
+    const c = new Context(source, path, usual)
     if (!watch.request.length) return respond(c)
     const start = performance.now()
     const done = (reply: Reply) => {
@@ -140,21 +142,28 @@ export function createApp<
     return problemReply(internalError())
   }
 
+  const createFetch = (isBun: boolean, path?: string) => (request: Request) => {
+    const source = new WebSource(request)
+    const { method } = source
+    const send = (reply: Reply) => {
+      if (isBun && method !== 'HEAD' && isPlainText(reply))
+        return new Response(reply.body as string)
+      try {
+        return toResponse(reply, method)
+      } catch (error) {
+        return toResponse(unsendable(error, source, reply), method)
+      }
+    }
+    const reply = handle(source, path)
+    return isPromise(reply) ? reply.then(send) : send(reply)
+  }
+  const fetch = createFetch(false)
+  bunFetch.set(fetch, (path) => createFetch(true, path))
+
   return {
     routes,
-    handle,
-    fetch(request) {
-      const source = new WebSource(request)
-      const send = (reply: Reply) => {
-        try {
-          return toResponse(reply, request.method)
-        } catch (error) {
-          return toResponse(unsendable(error, source, reply), request.method)
-        }
-      }
-      const reply = handle(source)
-      return isPromise(reply) ? reply.then(send) : send(reply)
-    },
+    handle: (source) => handle(source),
+    fetch,
     _unsendable: unsendable,
     openapi: (info) => openapi(routes, info ?? (docs || undefined)),
     ...lifecycle,
@@ -203,14 +212,23 @@ function createFinder(
   use: readonly AnyMiddleware[],
   build: (route: AnyRoute) => Runner,
 ) {
-  const router = new Router<Map<string, Runner>>()
+  const router = new Router<Map<string, Runner>>(cleanPath)
+  const asWritten = new Router<Map<string, Runner>>()
+  const isAnyEncoded = routes.some((r) => cleanPath(r.path) !== r.path)
   for (const r of routes) {
     const methods = router.add(r.path, () => new Map())
+    asWritten.add(r.path, () => {
+      if (methods.size) throw new Error(`${r.path} is written in two ways, such as "@" and "%40"`)
+      return methods
+    })
     if (methods.has(r.method)) throw new Error(`${r.method} ${r.path} is defined twice`)
     methods.set(r.method, build(r))
   }
   const notFound = chain(use, () => {
     throw new Fail('not_found', 404)
+  })
+  const notValid = chain(use, () => {
+    throw new Fail('invalid_request', 400, 'The path is not valid')
   })
   const notAllowed = chain(use, (c) => {
     const methods = [...router.find(c.path, [])!.keys()]
@@ -218,9 +236,14 @@ function createFinder(
     throw new Fail('method_not_allowed', 405)
   })
   return (c: Context, values: string[]): Runner => {
-    const methods = router.find(c.path, values)
+    const { path, _raw, method } = c
+    if (_raw !== undefined && isUnclear(_raw, path)) return notValid
+    const methods = router.find(path, values)
     if (!methods) return notFound
-    const { method } = c
+    // A server in front of this one may have read the path as written, so both have to agree.
+    if (_raw !== undefined || isAnyEncoded) {
+      if (asWritten.find(_raw ?? path, []) !== methods) return notFound
+    }
     return methods.get(method === 'HEAD' ? 'GET' : method) ?? notAllowed
   }
 }

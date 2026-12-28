@@ -49,6 +49,8 @@ Write the gap of each cell in microseconds, and the 3 largest causes, under "Fin
 **Closed without a code change.** The idea was a writer, built at startup from the reply schema with closures. It walks the value once, keeps only the declared fields and writes the JSON text directly. A prototype was slower for most replies on Bun and Node 26, and gave mixed results on Node 22. The numbers are under "Findings".
 
 ## S-4 Node: fewer objects per request
+**Done, in another file than planned.** The gap on GET came from the object that holds the query, in `src/http/input.ts`. The places below gave no gain. The numbers are under "Findings".
+
 **Files:** `src/runtime/node.ts`
 
 Use what S-1 found. Likely places: the `NodeSource` object, the Promise and listeners of the body read, header objects in `send()`, `Buffer.byteLength`, and `writeHead` with an object instead of a flat array.
@@ -149,3 +151,51 @@ Elysia 1.4 does not prebuild the `GET /` reply. It spends 2.7% in `Response`, li
 - A second prototype left out `min`, `max`, `format` and the list of problems, so it did less than a real writer must do. It saved up to 0.16 us for an object with 10 fields and up to 12% for a list on Node. On Bun, a list still took 2.5 to 3.1 times as long as today.
 - A writer for some runtimes or replies only would mean two versions of the code that drops undeclared fields. The gain is too small for that risk.
 - A cheaper loop in the clean step, with `JSON.stringify` as it is, gave no clear gain on Node and was a little slower on Bun.
+
+**S-4: the query object was slow**
+
+27 December 2026, in Docker on the same computer as S-1, with the server and `wrk` on two separate cores. Thousands of requests per second, middle of 4 runs, before / after / Fastify 5.12:
+
+| | Text | GET | POST |
+|---|--:|--:|--:|
+| Node 26.15 | 98 / 97 / 94 | 71 / 83 / 85 | 44 / 44 / 46 |
+| Node 22.24 | 61 / 61 / 58 | 50 / 55 / 55 | 34 / 34 / 35 |
+
+- V8 keeps an object from `Object.create(null)` as a hash table. Filling and reading it cost about 0.4 us in `overhead.mjs`, and up to 2 us under load.
+- An object made by a constructor with an empty prototype is just as safe and stays fast. All three columns are now ties or a lead (under 5%).
+- `writeHead` with an object and our own `content-length` is already the fastest way to send. A flat array was about 5% slower. Without `content-length`, Node sends the body in pieces, which was about 30% slower.
+- Reading the body with one promise instead of four gave no gain, so we did not change that code.
+
+**S-5 and S-6: Bun finds the path, and plain text needs no headers**
+
+27 December 2026, measured like S-4 on Bun 1.5.0. Thousands of requests per second, middle of 4 runs:
+
+| | Text | GET | POST |
+|---|--:|--:|--:|
+| Before | 217 | 168 | 82 |
+| After | 249 | 173 | 85 |
+| Hono 5.0 | 252 | 103 | 83 |
+| Elysia 2.0 rc | 233 | 136 | 78 |
+
+- When Bun finds a path in its `routes` table, Wayu already knows the path. It then reads `request.url` only for a query.
+- Bun's server adds `text/plain;charset=utf-8` to a text body by itself. A Response without headers takes 0.05 us instead of 0.17.
+- Only our own server on Bun leaves this header out. A Response from `app.fetch` still has it, because the code that called `app.fetch` may read it.
+- `Response.json` saves about 0.1 us, but it changes the type to `application/json;charset=utf-8`. One shared `Headers` for all JSON replies saves 0.04 us, under 1% of a request. We left both out.
+- The found path still goes through one `Map` lookup in our router. That keeps 404, 405 and HEAD in one place.
+- Deno and Workers do the same work as before. `overhead.mjs` shows no change there or on Node.
+
+**S-7: one column misses the target**
+
+27 December 2026, the tables in the README. In the POST on Node 26, Fastify is 6% ahead (52 against 49). That is just over our target of 5%. We ran only that route again, 6 times each, and Fastify was 4% ahead. In every other column, no rival is more than 5% ahead.
+
+Wayu is first in 3 of the 6 columns: Text on Node, and Text and GET on Bun. We wanted most of them. The other three are ties, or close to one.
+
+We tried three changes for the POST. None gave a gain over the noise, so we left them out:
+
+- one promise instead of four
+- `on` instead of `once` for the body events
+- `utf8Slice` instead of `TextDecoder`
+
+In the profile of the POST, two parts cost more than in Fastify. Running promises took 0.8 us against 0.2, and cleaning up memory 1.0 us against 0.5.
+
+S-1 asked for the 2-core cloud machine again. We used the desktop computer of S-4 to S-6 instead, and the README says so. Do not compare these tables with the old README tables, which came from the cloud machine with Node 22 and Bun 1.4.
