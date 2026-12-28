@@ -1,5 +1,6 @@
 import type { Maybe } from '../base/promise.ts'
 import { nextSpan } from '../base/trace.ts'
+import { type CookieOptions, toSetCookie } from './cookies.ts'
 import { type ErrorMap, Fail } from './errors.ts'
 import { cleanPath, isUnusual } from './path.ts'
 
@@ -37,6 +38,7 @@ export class Context {
   status = 200
   params: any = undefined
   query: any = undefined
+  cookies: any = undefined
   body: any = undefined
   /** The matched pattern, such as `/users/:id`. */
   route: string | undefined = undefined
@@ -110,6 +112,11 @@ export class Context {
     const key = name.toLowerCase()
     if (key !== 'set-cookie') this._headers[key] = value
     else this._headers[key] = [...(this._headers[key] ?? []), value]
+  }
+
+  /** Sets a cookie that scripts and plain http cannot read. A value of null deletes it. */
+  cookie(name: string, value: string | null, options: CookieOptions = {}): void {
+    this.set('set-cookie', toSetCookie(name, value, options))
   }
 
   /** Runs when the reply is ready, errors included. The last one added runs first. */

@@ -22,6 +22,8 @@ export interface RouteOptions {
   readonly status?: SuccessStatus
   readonly params?: Shape
   readonly query?: Shape
+  /** Cookies this route reads, checked like the query. */
+  readonly cookies?: Shape
   readonly body?: SchemaLike
   /** Checks the reply and drops undeclared fields, so nothing private leaks. */
   readonly returns?: SchemaLike
@@ -77,6 +79,7 @@ type ParamsIn<P extends string, S> = {
 export type RouteContext<P extends string, O, U extends readonly AnyMiddleware[]> = BaseContext & {
   params: ParamsOut<P, Option<O, 'params'>>
   query: O extends { query: infer Q } ? Out<Q> : undefined
+  cookies: O extends { cookies: infer C } ? Out<C> : undefined
   body: O extends { body: infer B } ? Out<B> : undefined
 } & MergeAdds<U> &
   FailFn<CodesIn<Option<O, 'errors'>> | CodeOf<U[number]>>

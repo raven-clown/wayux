@@ -2,6 +2,7 @@ import { errorsOf, order } from '../http/chain.ts'
 import { route } from '../http/route.ts'
 import type { AnyRoute } from '../http/route-types.ts'
 import { type JsonSchema, toSchema } from '../schema/schema.ts'
+import type { Shape } from '../schema/standard.ts'
 
 export interface OpenApiInfo {
   title: string
@@ -61,7 +62,11 @@ export function openapi(
 
 function operation(route: AnyRoute) {
   const { summary, description, tags, deprecated, body } = route.options
-  const parameters = [...pathParameters(route), ...queryParameters(route)]
+  const parameters = [
+    ...pathParameters(route),
+    ...namedParameters('query', route.options.query),
+    ...namedParameters('cookie', route.options.cookies),
+  ]
   return {
     ...(summary && { summary }),
     ...(description && { description }),
@@ -90,15 +95,15 @@ function pathParameters({ path, options }: AnyRoute) {
   })
 }
 
-function queryParameters({ options }: AnyRoute) {
-  if (!options.query) return []
-  const { properties = {}, required = [] } = toSchema(options.query).json as {
+function namedParameters(place: 'query' | 'cookie', shape: Shape | undefined) {
+  if (!shape) return []
+  const { properties = {}, required = [] } = toSchema(shape).json as {
     properties?: Record<string, JsonSchema>
     required?: string[]
   }
   return Object.entries(properties).map(([name, schema]) => ({
     name,
-    in: 'query',
+    in: place,
     required: required.includes(name),
     schema,
   }))

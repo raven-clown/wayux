@@ -67,6 +67,12 @@ route.post('/users', { status: 201, body: NewUser, returns: User }, (c) => creat
 
 // A relative path works on every runtime. The default status is 302.
 route.get('/old', () => redirect('/new', 301))
+
+// Cookies are checked like the query. New ones are HttpOnly, Secure and SameSite=Lax.
+route.get('/me', { cookies: { session: t.optional(t.string()) } }, (c) => {
+  if (!c.cookies.session) c.cookie('session', newId(), { maxAge: 3600 })
+  return { known: c.cookies.session !== undefined }
+})
 ```
 
 ## What is different

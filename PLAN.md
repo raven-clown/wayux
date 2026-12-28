@@ -45,7 +45,7 @@ Take the first open task, finish it in one commit, tick it, and repeat. Skip a t
 ### D: easy to use, v0.2, 11 to 24 January ([details](plans/dx.md))
 - [x] D-1 `status` for the success reply
 - [x] D-2 `redirect`
-- [ ] D-3 Cookies
+- [x] D-3 Cookies
 - [ ] D-4 File uploads
 - [ ] D-5 `group` with middleware
 - [ ] D-6 Small things

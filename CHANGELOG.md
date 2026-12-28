@@ -6,6 +6,13 @@
 
 - `status` on a route sets the status of its reply: `route.post('/users', { status: 201 }, ...)`. The OpenAPI document shows it in place of 200, and the handler can still change `c.status`. Only success statuses are allowed, such as 201 or 204. With 204 or 205 the reply is always empty, whatever the handler returns, unless that is a `Response`.
 - `redirect('/new')` in a handler or a middleware sends the caller to another path or URL. The status is 302, or the one you name: `redirect('/new', 301)`. The typed client types it as `undefined`. Over the network `fetch` follows the redirect, so you get the page it ends on. A client that calls the app inside the process does not follow it, and gives a `bad_response` error with the status and the headers.
+- `cookies` on a route reads cookies, checks them like the query and shows them in the OpenAPI document: `{ cookies: { session: t.optional(t.string()) } }`. A cookie that does not pass gives a 422.
+- `c.cookie(name, value, options)` sets a cookie, and a value of `null` deletes it. The defaults are safe: `Path=/`, `HttpOnly`, `Secure` and `SameSite=Lax`. The value is encoded, and a name that browsers refuse throws.
+
+### Changed
+
+- `cookies` and `cookie` now belong to the context. If a middleware of yours returns one of these names, use another name. Until then each request through it gets a 500, and `onError` gets a message that names the problem.
+- A middleware that returns a name of the context, such as `cookies` or `status`, is a type error. It always failed when it ran.
 
 ### Fixed
 

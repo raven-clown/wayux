@@ -9,9 +9,10 @@ import {
 } from '../schema/schema.ts'
 import type { SchemaLike, Shape } from '../schema/standard.ts'
 import type { Context } from './context.ts'
+import { parseCookies } from './cookies.ts'
 import { Fail } from './errors.ts'
 
-type Place = 'params' | 'query' | 'body'
+type Place = 'params' | 'query' | 'cookies' | 'body'
 
 /** Turns bad input into a 422 that lists every problem. */
 export function check(schema: Schema, value: unknown, place: Place, coerce: boolean): unknown {
@@ -136,6 +137,13 @@ function add(out: Pairs, key: string, value: unknown, lists: Lists) {
   else if (Array.isArray(before)) before.push(value)
   else if (before !== undefined) out[key] = [before, value]
   else out[key] = kind === 'always' ? [value] : value
+}
+
+// --- cookies ----------------------------------------------------------------
+
+export function cookieReader(shape: Shape) {
+  const schema = toSchema(shape)
+  return (header: string | null) => check(schema, parseCookies(header), 'cookies', true)
 }
 
 // --- body -------------------------------------------------------------------

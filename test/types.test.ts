@@ -76,6 +76,31 @@ export async function status() {
   if (!c.error) same<Equal<typeof c.data, unknown>>()
 }
 
+route.get(
+  '/me',
+  { cookies: { session: t.optional(t.string()), visits: t.optional(t.int(), 0) } },
+  (c) => {
+    same<Equal<typeof c.cookies, { visits: number; session?: string | undefined }>>()
+    c.cookie('session', 'a', { maxAge: 3600, sameSite: 'strict' })
+    c.cookie('session', null)
+    // @ts-expect-error a number is not text
+    c.cookie('visits', 1)
+    // @ts-expect-error not a SameSite value
+    c.cookie('session', 'a', { sameSite: 'Lax' })
+    // @ts-expect-error not declared
+    return c.cookies.other
+  },
+)
+route.get('/no-cookies', (c) => same<Equal<typeof c.cookies, undefined>>())
+// @ts-expect-error "c.cookies" belongs to Wayu
+middleware(() => ({ cookies: { a: '1' } }))
+// @ts-expect-error "c.cookie" belongs to Wayu, also on some paths only
+middleware({ errors: { nope: 400 } }, async (c) => (c.header('x') ? { cookie: 1 } : undefined))
+// @ts-expect-error "c.status" belongs to Wayu, next to a name that is free
+middleware(() => ({ user: 1, status: 1 }))
+const loose = middleware(() => ({ user: {} }) as any)
+route.with(loose).get('/loose', (c) => c.user)
+
 // @ts-expect-error 200 does not send anyone anywhere
 redirect('/x', 200)
 const old = route.get('/old', { returns: User }, () => redirect('/new', 301))
