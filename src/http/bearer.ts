@@ -1,34 +1,19 @@
-import { isPromise } from '../base/promise.ts'
-import {
-  type CheckNames,
-  type Middleware,
-  type MiddlewareContext,
-  middleware,
-} from './middleware.ts'
+import { isPromise, type Maybe } from '../base/promise.ts'
+import { type Middleware, type MiddlewareContext, middleware } from './middleware.ts'
 
 const TOKEN = /^Bearer +(\S+) *$/i
 
+type Empty = undefined | null | false | 0 | ''
 type Accepted<R> = Exclude<Awaited<R>, boolean | null | undefined | void | Response>
 type AddedBy<R> = [Accepted<R>] extends [never] ? {} : Present<Accepted<R>>
-type Present<T> = { [K in keyof T]: NonNullable<T[K]> }
-
-// Turns a forgotten await into a message the editor can show.
-type CheckAwaited<R, K = LateIn<Accepted<R>>> = [K] extends [never]
-  ? unknown
-  : `"${K & string}" is a promise, so it needs an await`
-type LateIn<V> = V extends object
-  ? {
-      [K in keyof V]-?: unknown extends V[K] ? never : IsLate<V[K]> extends true ? K : never
-    }[keyof V]
-  : never
-type IsLate<V> = [Extract<V, PromiseLike<any>>] extends [never] ? false : true
+type Present<T> = { [K in keyof T]: Exclude<T[K], Empty> }
 
 /**
  * Checks a bearer token: `bearer(async (token) => ({ user: await findUser(token) }))`.
- * What you return is added to the context. Nothing, false or a missing value in it is a 401.
+ * Nothing, or an object with an empty value, is a 401. Keep `isAdmin: false` inside the user.
  */
-export function bearer<R>(
-  check: (token: string, c: MiddlewareContext<[], {}>) => R & CheckNames<R> & CheckAwaited<R>,
+export function bearer<R extends Maybe<object | boolean | null | undefined | void>>(
+  check: (token: string, c: MiddlewareContext<[], {}>) => R,
 ): Middleware<AddedBy<R>, 'unauthorized'> {
   return middleware({ errors: { unauthorized: 401 } }, (c) => {
     const refuse = () => {
@@ -46,12 +31,12 @@ export function bearer<R>(
   }) as Middleware<any, any>
 }
 
-/** `{ user: undefined }` is a lookup that found nobody, so it must not let anyone in. */
+/** `{ user: undefined }` and `{ user: false }` are lookups that found nobody. */
 function isRefused(found: unknown): boolean {
   if (!found) return true
   if (typeof found !== 'object' || found instanceof Response) return false
   const entries = Object.entries(found)
   const late = entries.find(([, value]) => isPromise(value))
   if (late) throw new TypeError(`"${late[0]}" is a promise, so bearer needs an await before it`)
-  return !entries.length || entries.some(([, value]) => value === undefined || value === null)
+  return !entries.length || entries.some(([, value]) => !value)
 }

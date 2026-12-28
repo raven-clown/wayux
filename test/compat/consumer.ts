@@ -40,8 +40,7 @@ const mine = group('/mine', [byToken], (r) => [
     c.cookies.seen ? { token: c.token } : redirect('/', 303),
   ),
 ])
-// @ts-expect-error the name belongs to Wayu
-export const taken = middleware(() => ({ cookies: 1 }))
+export const provide = <T extends object>(value: T) => middleware(() => value)
 const Paid = event('paid', { id: t.string() })
 const billing = defineModule('billing', {
   routes: [getUser, upload, mine],

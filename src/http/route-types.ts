@@ -109,23 +109,26 @@ export type Json<T> = unknown extends T
           : never
 
 /** What the client gets back. */
-type OutputOf<O, R> = R extends Redirect
-  ? undefined
-  : O extends { status: EmptyStatus }
-    ? R extends Response
+type OutputOf<O, R> = 0 extends 1 & R // any, which would also match a redirect
+  ? SentOf<O, R>
+  : R extends Redirect
+    ? undefined
+    : SentOf<O, R>
+type SentOf<O, R> = O extends { status: EmptyStatus }
+  ? R extends Response
+    ? unknown
+    : undefined
+  : O extends { returns: infer S }
+    ? R extends AsyncIterable<any>
+      ? AsyncIterable<Out<S>>
+      : Out<S>
+    : R extends Response
       ? unknown
-      : undefined
-    : O extends { returns: infer S }
-      ? R extends AsyncIterable<any>
-        ? AsyncIterable<Out<S>>
-        : Out<S>
-      : R extends Response
-        ? unknown
-        : R extends AsyncIterable<infer E>
-          ? AsyncIterable<Json<E>>
-          : R extends void
-            ? undefined
-            : Json<R>
+      : R extends AsyncIterable<infer E>
+        ? AsyncIterable<Json<E>>
+        : R extends void
+          ? undefined
+          : Json<R>
 
 /** What the handler may return. */
 type Returnable<O> = O extends { returns: infer S }

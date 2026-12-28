@@ -149,7 +149,21 @@ test('bodyLimit on a route is used in place of the one of the app', async () => 
   assert.deepEqual([await send('/less', 10), await send('/less', 11)], [200, 413])
 })
 
+test('a list of another library takes one value from a form', async () => {
+  const body = z.object({ files: z.array(z.file()), tags: z.array(z.string()) })
+  const app = createApp({
+    routes: [route.post('/', { body }, (c) => [c.body.files.length, c.body.tags])],
+  })
+  const one = await http(app, '/', form(['files', file('a')], ['tags', 'x']))
+  assert.deepEqual(await one.json(), [1, ['x']])
+  const two = form(['files', file('a')], ['files', file('b')], ['tags', 'x'], ['tags', 'y'])
+  assert.deepEqual(await (await http(app, '/', two)).json(), [2, ['x', 'y']])
+})
+
 test('the app does not start with a limit that would let everything in', () => {
+  for (const max of [Number.NaN, -1, '1mb' as any]) {
+    assert.throws(() => t.file({ max }), /"max" of t\.file must be a number of bytes/)
+  }
   const start = (app: object, own: object) => () =>
     createApp({ ...app, routes: [route.post('/x', { body: t.string(), ...own }, () => 1)] })
   for (const limit of [Number.NaN, -1, '1mb' as any]) {
@@ -222,6 +236,8 @@ test('openapi shows a form for a body with a file', () => {
       route.post('/b', { body: { files: t.optional(t.array(t.file())) } }, () => 1),
       route.post('/c', { body: { n: t.int() } }, () => 1),
       route.post('/zod', { body: z.object({ file: z.file() }) }, () => 1),
+      route.post('/record', { body: t.record(t.file()) }, () => 1),
+      route.post('/texts', { body: t.record(t.string()) }, () => 1),
     ],
   })
   const contentOf = (path: string) =>
@@ -235,4 +251,6 @@ test('openapi shows a form for a body with a file', () => {
   assert.deepEqual(Object.keys(contentOf('/b')), ['multipart/form-data'])
   assert.deepEqual(Object.keys(contentOf('/c')), ['application/json'])
   assert.deepEqual(Object.keys(contentOf('/zod')), ['multipart/form-data'])
+  assert.deepEqual(Object.keys(contentOf('/record')), ['multipart/form-data'])
+  assert.deepEqual(Object.keys(contentOf('/texts')), ['application/json'])
 })

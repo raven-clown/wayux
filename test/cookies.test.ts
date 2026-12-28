@@ -100,6 +100,23 @@ test('a cookie that a browser would refuse or misread throws', async () => {
       /cannot be used in a cookie/,
     )
   }
+  const refused: [string, object, RegExp][] = [
+    ['a', { sameSite: 'none', secure: false }, /"sameSite: none" needs "secure"/],
+    ['a', { sameSite: 'Lax' }, /"sameSite" must be strict, lax or none/],
+    ['__Secure-a', { secure: false }, /this name needs "secure"/],
+    ['__Host-a', { secure: false }, /this name needs "secure"/],
+    ['__Host-a', { domain: 'a.com' }, /this name needs the path "\/" and no domain/],
+    ['__Host-a', { path: '/x' }, /this name needs the path "\/" and no domain/],
+  ]
+  for (const [name, options, message] of refused) {
+    await assert.rejects(
+      cookiesOf((c) => c.cookie(name, 'x', options)),
+      message,
+    )
+  }
+  assert.deepEqual(await cookiesOf((c) => c.cookie('__Host-a', 'x')), [
+    '__Host-a=x; Path=/; HttpOnly; Secure; SameSite=Lax',
+  ])
 })
 
 test('cookies stay on every kind of reply', async () => {

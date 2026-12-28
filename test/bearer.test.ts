@@ -94,7 +94,7 @@ test('a callback may answer with yes or no, and one that breaks is not a 401', a
   assert.equal(errors[0].message, 'database is down')
 })
 
-test('an object with a missing value is not a login', async () => {
+test('an object with an empty value is not a login', async () => {
   const login = (found: unknown) => bearer(() => found as object)
   const results = [
     { user: undefined },
@@ -104,7 +104,11 @@ test('an object with a missing value is not a login', async () => {
     {},
     0,
     '',
-    { id: 0, isAdmin: false },
+    // What `ok && user` and `rows.length && rows[0]` give.
+    { user: false },
+    { user: 0 },
+    { user: '' },
+    { user: { id: 0, isAdmin: false, deletedAt: null } },
   ]
   const app = createApp({
     routes: [
@@ -115,7 +119,7 @@ test('an object with a missing value is not a login', async () => {
   const call = async (path: string) =>
     (await http(app, path, { headers: { authorization: 'Bearer x' } })).status
   const statuses = await Promise.all(results.map((_, i) => call(`/${i}`)))
-  assert.deepEqual(statuses, [401, 401, 401, 401, 401, 401, 401, 200])
+  assert.deepEqual(statuses, [...Array(10).fill(401), 200])
   assert.equal(await call('/stop'), 418)
 })
 

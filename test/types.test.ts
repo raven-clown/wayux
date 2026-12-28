@@ -109,23 +109,37 @@ export async function files() {
 // @ts-expect-error not a type it can check
 export const drawing = () => t.file({ types: ['svg'] })
 route.get('/no-cookies', (c) => same<Equal<typeof c.cookies, undefined>>())
-// @ts-expect-error "c.cookies" belongs to Wayu
-middleware(() => ({ cookies: { a: '1' } }))
-// @ts-expect-error "c.cookie" belongs to Wayu, also on some paths only
-middleware({ errors: { nope: 400 } }, async (c) => (c.header('x') ? { cookie: 1 } : undefined))
-// @ts-expect-error "c.status" belongs to Wayu, next to a name that is free
-middleware(() => ({ user: 1, status: 1 }))
+// Helpers that make a middleware from any type have to compile.
+const provide = <T extends object>(value: T) => middleware(() => value)
+const named = <K extends string, V>(key: K, value: V) =>
+  middleware(() => ({ [key]: value }) as Record<K, V>)
+const login = <T extends object>(find: (token: string) => Promise<T | undefined>) =>
+  bearer(async (token) => ({ user: await find(token) }))
+route
+  .with(
+    provide({ db: 1 }),
+    named('tenant', 'a'),
+    login(async () => ({ id: 1 })),
+  )
+  .get('/helpers', (c) => {
+    same<Equal<typeof c.db, number>>()
+    same<Equal<typeof c.tenant, string>>()
+    same<Equal<typeof c.user, { id: number }>>()
+  })
 const loose = middleware(() => ({ user: {} }) as any)
 route.with(loose).get('/loose', (c) => c.user)
 
 // @ts-expect-error 200 does not send anyone anywhere
 export const nowhere = () => redirect('/x', 200)
 const old = route.get('/old', { returns: User }, () => redirect('/new', 301))
+const untyped = route.get('/untyped', { returns: User }, () => JSON.parse('{}'))
 const inbox = route.get('/inbox', (c) => (c.header('x') ? { unread: 1 } : redirect('/login')))
 const member = middleware((c) => (c.header('x') ? { member: 1 } : redirect('/login')))
 route.with(member).get('/member', (c) => same<Equal<typeof c.member, number>>())
 export async function moved() {
-  const api = createClient(createApp({ routes: [old, inbox] }))
+  const api = createClient(createApp({ routes: [old, inbox, untyped] }))
+  const c = await api['GET /untyped']()
+  if (!c.error) same<Equal<Extract<typeof c.data, undefined>, never>>()
   const a = await api['GET /old']()
   if (!a.error) same<Equal<typeof a.data, undefined>>()
   const b = await api['GET /inbox']()
@@ -146,11 +160,10 @@ const account = route.with(byToken).get('/account', (c) => {
   return c.account
 })
 const checked = route.with(yesOrNo).get('/checked', () => 1)
-// @ts-expect-error "c.body" belongs to Wayu
-bearer(() => ({ body: 1 }))
-// @ts-expect-error the lookup needs an await
-bearer((token) => ({ user: Promise.resolve(token) }))
-bearer((): { user: any } => ({ user: 1 }))
+const short = bearer((token) => ({ user: token === 'a' && { id: 1 } }))
+route.with(short).get('/short', (c) => same<Equal<typeof c.user, { id: number }>>())
+// @ts-expect-error text has no name to add it under
+bearer((token) => (token === 'a' ? 'mali' : undefined))
 export async function tokens() {
   const api = createClient(createApp({ routes: [account, checked] }))
   const a = await api['GET /account']()

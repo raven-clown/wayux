@@ -25,7 +25,6 @@ test('middleware: order, once each, sync and async, early stop, after hooks on e
         throw new Error('x')
       }),
       route.with(b, stop).get('/stop', () => 'never'),
-      // @ts-expect-error a type error too, but plain JavaScript gets here
       route.with(middleware(() => ({ params: 1 }))).get('/clash', () => 1),
       route
         .with(

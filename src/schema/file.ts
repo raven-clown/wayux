@@ -33,6 +33,8 @@ export async function readKind(file: Blob): Promise<void> {
 
 /** A file of a form, read into memory. Large ones should go to storage with a signed URL. */
 export function file({ max = Infinity, types }: FileOptions = {}): Schema<Blob, File> {
+  // Nothing is larger than NaN, so without this it would be no limit.
+  if (!(max >= 0)) throw new Error('"max" of t.file must be a number of bytes')
   const unknown = types?.find((name) => !Object.hasOwn(STARTS, name))
   if (unknown) throw new Error(`t.file does not know the type "${unknown}"`)
   const json = { type: 'string', format: 'binary', ...(max !== Infinity && { maxLength: max }) }
@@ -52,8 +54,10 @@ const withType = (file: File, type: string) =>
   file.type === type ? file : new File([file], file.name, { type, lastModified: file.lastModified })
 
 /** Finds our files, and those of libraries that describe them the same way, such as Zod. */
-export function hasFile({ format, items, anyOf, properties }: JsonSchema): boolean {
-  if (format === 'binary') return true
-  const inside = [items, ...((anyOf as unknown[]) ?? []), ...Object.values(properties ?? {})]
+export function hasFile(schema: JsonSchema): boolean {
+  if (schema.format === 'binary') return true
+  const { items, additionalProperties, anyOf, properties } = schema
+  const several = [...((anyOf as unknown[]) ?? []), ...Object.values(properties ?? {})]
+  const inside = [items, additionalProperties, ...several]
   return inside.some((json) => !!json && hasFile(json as JsonSchema))
 }

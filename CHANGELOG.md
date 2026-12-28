@@ -7,22 +7,22 @@
 - `status` on a route sets the status of its reply: `route.post('/users', { status: 201 }, ...)`. The OpenAPI document shows it in place of 200, and the handler can still change `c.status`. Only success statuses are allowed, such as 201 or 204. With 204 or 205 the reply is always empty, whatever the handler returns, unless that is a `Response`.
 - `redirect('/new')` in a handler or a middleware sends the caller to another path or URL. The status is 302, or the one you name: `redirect('/new', 301)`. The typed client types it as `undefined`. Over the network `fetch` follows the redirect, so you get the page it ends on. A client that calls the app inside the process does not follow it, and gives a `bad_response` error with the status and the headers.
 - `cookies` on a route reads cookies, checks them like the query and shows them in the OpenAPI document: `{ cookies: { session: t.optional(t.string()) } }`. A cookie that does not pass gives a 422.
-- `c.cookie(name, value, options)` sets a cookie, and a value of `null` deletes it. The defaults are safe: `Path=/`, `HttpOnly`, `Secure` and `SameSite=Lax`. The value is encoded, and a name that browsers refuse throws.
+- `c.cookie(name, value, options)` sets a cookie, and a value of `null` deletes it. The defaults are safe: `Path=/`, `HttpOnly`, `Secure` and `SameSite=Lax`. The value is encoded. A cookie that browsers refuse throws, such as `sameSite: 'none'` without `secure`.
 - `t.file({ max, types })` checks an uploaded file. `types` can be `png`, `jpeg`, `webp`, `gif` and `pdf`. The first bytes decide, not the name or the type that the client sends, and `file.type` in the handler is the real one. The OpenAPI document shows such a body as `multipart/form-data`.
-- The typed client sends a form when a top-level field of the body is a `Blob` or a list of them. Before, a file became `{}`.
-- `bodyLimit` on a route is used in place of the one of the app. Files are read into memory, so keep it small and send large files to storage with a signed URL.
+- The typed client sends a form when a top-level field of the body is a `Blob` or a list of them. Before, a file became `{}`. A form cannot carry an empty list, so that field is left out.
+- `bodyLimit` on a route is used in place of the one of the app. Files are read into memory, so keep it small and send large files to storage with a signed URL. Bun itself stops at 128 MB.
 - `group('/api', [auth], (r) => [r.get('/me', ...)])` puts middleware on every route of a group, with its types. The app does not start when a route in the group was made without it, so auth cannot be left out by mistake.
-- `bearer((token, c) => ...)` makes a middleware from the `Authorization` header. What you return is added to the context, with types. A missing header, another scheme, an empty token or a callback that finds nobody gives a 401 with `WWW-Authenticate: Bearer`. A value of `undefined` or `null` in the returned object counts as nobody.
+- `bearer((token, c) => ...)` makes a middleware from the `Authorization` header. What you return is added to the context, with types. A missing header, another scheme, an empty token or a callback that finds nobody gives a 401 with `WWW-Authenticate: Bearer`. An empty value in the returned object, such as `undefined`, `null` or `false`, counts as nobody. So return `{ user }` and keep fields that may be empty inside the user.
 
 ### Changed
 
 - `cookies` and `cookie` now belong to the context. If a middleware of yours returns one of these names, use another name. Until then each request through it gets a 500, and `onError` gets a message that names the problem.
-- A middleware that returns a name of the context, such as `cookies` or `status`, is a type error. It always failed when it ran.
 - An app with routes does not start when `bodyLimit` is not a number, such as `NaN`. It used to run without a limit.
-- A file input that was left empty counts as missing in a form. It used to be an empty file without a name. Older versions of Deno 2 read it as text, so there it is still an error.
+- A file input that was left empty counts as missing in a form. It used to be an empty file without a name. Older versions of Deno 2 read it as text, so there it is still an error. A file with content but no name is called `blob`.
 
 ### Fixed
 
+- A Zod list in a form takes a single value too, as it does in the query. With Valibot this works for `body: { tags: v.array(...) }`, not yet for a whole `v.object`.
 - An error with a less common status, such as 423, gets the standard title of that status, such as `Locked`. It used to get `Error`.
 - The client gives `undefined` for every empty reply of a handler that returns nothing, as the types say. With a status other than 204 it used to give an empty string.
 - A 205 never has a body. `app.fetch` used to fail with a 500 on Node when the handler returned a value, and Bun sent the value.
