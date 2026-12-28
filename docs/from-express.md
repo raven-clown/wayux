@@ -246,9 +246,20 @@ Wayu errors have their own shape. This is the reply for a missing token:
 
 Validation errors have an `issues` list. It says which field failed and why.
 
+## Cookies, redirects and files
+
+These need 0.2.
+
+| Express | Wayu |
+|---|---|
+| `req.cookies.id` with `cookie-parser` | `cookies: { id: t.string() }` on the route, then `c.cookies.id` |
+| `res.cookie('id', id, { httpOnly: true, maxAge: 60_000 })` | `c.cookie('id', id, { maxAge: 60 })`, in seconds and always `HttpOnly` unless you turn it off |
+| `res.clearCookie('id')` | `c.cookie('id', null)` |
+| `res.redirect(301, '/new')` | `return redirect('/new', 301)` |
+| `req.file` with `multer` | `body: { file: t.file({ max: 1_000_000 }) }` on the route, then `c.body.file` |
+
 ## Not in Wayu yet
 
-- Helpers for cookies, redirects and file uploads: planned for 0.2
 - Outbox for events: planned for 0.3
 - WebSockets, JWT and rate limiting: planned for 0.4
 - Sessions: no date yet

@@ -11,15 +11,17 @@ import { isBodyless } from './web.ts'
 export function compile(
   route: AnyRoute,
   shared: readonly AnyMiddleware[],
-  limit: number,
+  limitOfApp: number,
   report: Report,
 ): Runner {
   const { options, handler } = route
-  const { status } = options
+  const { status, bodyLimit: limit = limitOfApp } = options
   const name = `${route.method} ${route.path}`
   if (options.body && route.method === 'GET') {
     throw new Error(`${name}: GET requests cannot have a body`)
   }
+  // Nothing is larger than NaN, so a wrong limit would be no limit.
+  if (!(limit >= 0)) throw new Error(`${name}: "bodyLimit" must be a number of bytes`)
   if (status !== undefined) checkStatus(status, options.returns !== undefined, name)
   const use = order([...shared, ...(options.use ?? [])])
   const readParams = paramReader(route.path, options.params, name)

@@ -25,6 +25,8 @@ export interface RouteOptions {
   /** Cookies this route reads, checked like the query. */
   readonly cookies?: Shape
   readonly body?: SchemaLike
+  /** Largest accepted body in bytes, in place of the limit of the app. */
+  readonly bodyLimit?: number
   /** Checks the reply and drops undeclared fields, so nothing private leaks. */
   readonly returns?: SchemaLike
   /** Errors this route can give: `{ not_found: 404 }`. */

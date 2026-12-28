@@ -1,7 +1,8 @@
 import { errorsOf, order } from '../http/chain.ts'
 import { route } from '../http/route.ts'
 import type { AnyRoute } from '../http/route-types.ts'
-import { type JsonSchema, toSchema } from '../schema/schema.ts'
+import { hasFile } from '../schema/file.ts'
+import { type JsonSchema, type Schema, toSchema } from '../schema/schema.ts'
 import type { Shape } from '../schema/standard.ts'
 
 export interface OpenApiInfo {
@@ -73,14 +74,14 @@ function operation(route: AnyRoute) {
     ...(tags && { tags: [...tags] }),
     ...(deprecated && { deprecated: true }),
     ...(parameters.length && { parameters }),
-    ...(body && {
-      requestBody: {
-        required: !toSchema(body).optional,
-        content: { 'application/json': { schema: toSchema(body).json } },
-      },
-    }),
+    ...(body && { requestBody: requestBody(toSchema(body)) }),
     responses: responses(route, parameters.length > 0 || body !== undefined),
   }
+}
+
+function requestBody({ json, optional }: Schema) {
+  const type = hasFile(json) ? 'multipart/form-data' : 'application/json'
+  return { required: !optional, content: { [type]: { schema: json } } }
 }
 
 function pathParameters({ path, options }: AnyRoute) {

@@ -91,6 +91,23 @@ route.get(
     return c.cookies.other
   },
 )
+const upload = route.post(
+  '/upload',
+  { bodyLimit: 2_000_000, body: { file: t.file({ max: 1_000_000, types: ['png', 'pdf'] }) } },
+  (c) => {
+    same<Equal<typeof c.body, { file: File }>>()
+    return { size: c.body.file.size }
+  },
+)
+export async function files() {
+  const api = createClient(createApp({ routes: [upload] }))
+  const { data } = await api['POST /upload']({ body: { file: new Blob(['x']) } })
+  if (data) same<Equal<typeof data, { size: number }>>()
+  // @ts-expect-error a string is not a file
+  await api['POST /upload']({ body: { file: 'x' } })
+}
+// @ts-expect-error not a type it can check
+t.file({ types: ['svg'] })
 route.get('/no-cookies', (c) => same<Equal<typeof c.cookies, undefined>>())
 // @ts-expect-error "c.cookies" belongs to Wayu
 middleware(() => ({ cookies: { a: '1' } }))

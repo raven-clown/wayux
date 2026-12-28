@@ -1,6 +1,7 @@
 import { type Maybe, sleep } from '../base/promise.ts'
 import { nextSpan } from '../base/trace.ts'
 import type { Problem } from '../http/errors.ts'
+import { toForm } from './form.ts'
 import { readEvents } from './stream.ts'
 import type { CallOptions, ClientCode, ClientOptions, Result } from './types.ts'
 
@@ -53,10 +54,10 @@ async function prepareRequest(
   if (input.from && !headers.has('traceparent')) {
     headers.set('traceparent', nextSpan(input.from.traceparent))
   }
-  const isForm = input.body instanceof FormData || input.body instanceof URLSearchParams
-  const isJson = input.body !== undefined && !isForm
+  const form = toForm(input.body)
+  const isJson = input.body !== undefined && !form
   if (isJson) headers.set('content-type', 'application/json')
-  const body = isJson ? JSON.stringify(input.body) : ((input.body as BodyInit | undefined) ?? null)
+  const body = isJson ? JSON.stringify(input.body) : (form ?? null)
   const url = base + fillPath(path, input.params) + toSearch(input.query)
   const make = () => new Request(url, { method, headers, body, signal })
   // Made before the first try, because trying again cannot fix a wrong URL.

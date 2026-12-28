@@ -1,3 +1,4 @@
+import { file } from './file.ts'
 import {
   defineSchema,
   isRecord,
@@ -243,5 +244,6 @@ export const t = {
   union,
   nullable,
   optional,
+  file,
   unknown,
 }

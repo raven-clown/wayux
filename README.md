@@ -73,7 +73,13 @@ route.get('/me', { cookies: { session: t.optional(t.string()) } }, (c) => {
   if (!c.cookies.session) c.cookie('session', newId(), { maxAge: 3600 })
   return { known: c.cookies.session !== undefined }
 })
+
+// The first bytes decide the type. The client sends { file: Blob } as a form by itself.
+const avatar = { file: t.file({ max: 1_000_000, types: ['png', 'jpeg'] }) }
+route.post('/avatar', { bodyLimit: 1_100_000, body: avatar }, (c) => save(c.body.file))
 ```
+
+A file is in memory as a whole. Send large ones straight to storage with a signed URL.
 
 ## What is different
 
@@ -169,7 +175,7 @@ This last table is older. It is from 20 December 2026, with TypeScript 5.9 on a 
 - **Encore** if you want your cloud infrastructure created from code.
 - **Hono or Elysia** if you need WebSockets, which Wayu does not have yet.
 
-Also missing: helpers for cookies, redirects and file uploads, rate limiting, sessions, an outbox, and brokers for Kafka, NATS and RabbitMQ. [Help is welcome](CONTRIBUTING.md).
+Also missing: rate limiting, sessions, an outbox, and brokers for Kafka, NATS and RabbitMQ. [Help is welcome](CONTRIBUTING.md).
 
 ## What comes next
 

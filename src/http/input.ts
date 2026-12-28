@@ -1,3 +1,4 @@
+import { readKind } from '../schema/file.ts'
 import {
   defineSchema,
   isOurs,
@@ -184,9 +185,16 @@ async function readBody(c: Context, limit: number): Promise<{ value: unknown; is
 async function parseForm(bytes: Uint8Array, contentType: string): Promise<Pairs> {
   const headers = { 'content-type': contentType }
   const form = await new Response(bytes as BodyInit, { headers }).formData()
-  const pairs = [...(form as unknown as Iterable<[string, unknown]>)]
+  const pairs = [...(form as unknown as Iterable<[string, string | File]>)]
   const lists: Lists = new Map(pairs.map(([key]) => [key, 'repeated']))
   const out: Pairs = Object.create(null)
-  for (const [key, value] of pairs) add(out, key, value, lists)
+  for (const [key, value] of pairs) {
+    if (typeof value !== 'string') {
+      // What a browser sends for a file input that was left empty.
+      if (!value.size && !value.name) continue
+      await readKind(value)
+    }
+    add(out, key, value, lists)
+  }
   return out
 }
