@@ -132,6 +132,31 @@ export async function moved() {
   if (!b.error) same<Equal<typeof b.data, { unread: number } | undefined>>()
 }
 
+const guarded = group('/g/:org', [admin, sometimes], (r) => [
+  r.get('/me', (c) => {
+    same<Equal<typeof c.user.role, 'admin' | 'member'>>()
+    same<Equal<typeof c.trace, string | undefined>>()
+    // @ts-expect-error no middleware adds this
+    c.nope
+    return c.user.id
+  }),
+  r.with(member).get('/both', (c) => ({ id: c.user.id, member: c.member })),
+  group('/in', [r.post('/body', { body: { n: t.int() } }, (c) => c.body.n + c.user.id)]),
+])
+// @ts-expect-error a group with middleware needs a function that makes its routes
+group('/g', [admin], [route.get('/x', () => 1)])
+export async function groups() {
+  const api = createClient(createApp({ routes: [guarded] }))
+  const a = await api['GET /g/:org/me']({ params: { org: 'x' } })
+  if (!a.error) same<Equal<typeof a.data, number>>()
+  else if (a.error.code === 'forbidden' || a.error.code === 'unauthorized') return
+  const b = await api['GET /g/:org/both']({ params: { org: 'x' } })
+  if (!b.error) same<Equal<typeof b.data, { id: number; member: number }>>()
+  await api['POST /g/:org/in/body']({ params: { org: 'x' }, body: { n: 1 } })
+  // @ts-expect-error wrong type
+  await api['POST /g/:org/in/body']({ params: { org: 'x' }, body: { n: 'x' } })
+}
+
 const item = route.get('/items/:id', { params: { id: t.int() } }, (c) => c.params.id)
 const list = route.get('/items', () => [1])
 const tenant = group('/t/:tenant', [item, group('/in/:area', [list])])

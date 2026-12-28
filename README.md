@@ -77,6 +77,9 @@ route.get('/me', { cookies: { session: t.optional(t.string()) } }, (c) => {
 // The first bytes decide the type. The client sends { file: Blob } as a form by itself.
 const avatar = { file: t.file({ max: 1_000_000, types: ['png', 'jpeg'] }) }
 route.post('/avatar', { bodyLimit: 1_100_000, body: avatar }, (c) => save(c.body.file))
+
+// Every route here runs auth. One made without `r` stops the app from starting.
+group('/api', [auth], (r) => [r.get('/me', (c) => c.user), r.get('/orders', listOrders)])
 ```
 
 A file is in memory as a whole. Send large ones straight to storage with a signed URL.

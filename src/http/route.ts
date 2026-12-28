@@ -59,12 +59,33 @@ type ParamsOf<I> = I extends { params: infer Own } ? Own : {}
 export function group<const A extends PathLike, const R extends readonly RouteItem[]>(
   prefix: A,
   routes: R,
-): Group<Prefixed<A, RouteOf<R[number]>>> {
-  const prefixed = flatten(routes).map((r) => ({
+): Group<Prefixed<A, RouteOf<R[number]>>>
+/** With middleware for all of its routes: `group('/api', [auth], (r) => [r.get('/me', getMe)])`. */
+export function group<
+  const A extends PathLike,
+  const U extends readonly AnyMiddleware[],
+  const R extends readonly RouteItem[],
+>(prefix: A, use: U, routes: (r: RouteBuilder<[...U]>) => R): Group<Prefixed<A, RouteOf<R[number]>>>
+export function group(prefix: string, a: readonly any[], build?: (r: any) => readonly RouteItem[]) {
+  const routes = flatten(build ? build(createBuilder(a)) : a)
+  if (build) for (const r of routes) checkUse(r, a, prefix)
+  const prefixed = routes.map((r) => ({
     ...r,
     path: r.path === '/' ? prefix : prefix + r.path,
   }))
   return { kind: 'group', routes: prefixed } as Group<any>
+}
+
+/** A route made without `r` would be open to everyone, and nobody would notice. */
+function checkUse(
+  { method, path, options }: AnyRoute,
+  use: readonly AnyMiddleware[],
+  prefix: string,
+) {
+  if (use.every((m) => options.use?.includes(m))) return
+  throw new Error(
+    `${method} ${path} does not run the middleware of its group "${prefix}". Make it with the "r" that the group gives you`,
+  )
 }
 
 export const flatten = (items: readonly RouteItem[]): AnyRoute[] =>

@@ -11,6 +11,7 @@
 - `t.file({ max, types })` checks an uploaded file. `types` can be `png`, `jpeg`, `webp`, `gif` and `pdf`. The first bytes decide, not the name or the type that the client sends, and `file.type` in the handler is the real one. The OpenAPI document shows such a body as `multipart/form-data`.
 - The typed client sends a form when a top-level field of the body is a `Blob` or a list of them. Before, a file became `{}`.
 - `bodyLimit` on a route is used in place of the one of the app. Files are read into memory, so keep it small and send large files to storage with a signed URL.
+- `group('/api', [auth], (r) => [r.get('/me', ...)])` puts middleware on every route of a group, with its types. The app does not start when a route in the group was made without it, so auth cannot be left out by mistake.
 
 ### Changed
 
