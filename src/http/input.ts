@@ -188,10 +188,14 @@ async function parseForm(bytes: Uint8Array, contentType: string): Promise<Pairs>
   const pairs = [...(form as unknown as Iterable<[string, string | File]>)]
   const lists: Lists = new Map(pairs.map(([key]) => [key, 'repeated']))
   const out: Pairs = Object.create(null)
-  for (const [key, value] of pairs) {
+  for (const [key, sent] of pairs) {
+    let value = sent
     if (typeof value !== 'string') {
+      // Node 20.3 makes it the text "undefined".
+      const isUnnamed = !value.name || value.name === 'undefined'
       // What a browser sends for a file input that was left empty.
-      if (!value.size && !value.name) continue
+      if (isUnnamed && !value.size) continue
+      if (isUnnamed) value = new File([value], 'blob', { type: value.type })
       await readKind(value)
     }
     add(out, key, value, lists)

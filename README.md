@@ -78,6 +78,9 @@ route.get('/me', { cookies: { session: t.optional(t.string()) } }, (c) => {
 const avatar = { file: t.file({ max: 1_000_000, types: ['png', 'jpeg'] }) }
 route.post('/avatar', { bodyLimit: 1_100_000, body: avatar }, (c) => save(c.body.file))
 
+// No token, a wrong one or no user is a 401. The type of c.user comes from what you return.
+const auth = bearer(async (token) => ({ user: await findUser(token) }))
+
 // Every route here runs auth. One made without `r` stops the app from starting.
 group('/api', [auth], (r) => [r.get('/me', (c) => c.user), r.get('/orders', listOrders)])
 ```

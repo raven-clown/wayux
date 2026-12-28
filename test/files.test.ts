@@ -111,14 +111,18 @@ test('a file input that was left empty counts as missing', async () => {
         got: c.body.a?.size ?? null,
       })),
       route.post('/must', { body: { a: t.file() } }, (c) => c.body.a.size),
+      route.post('/name', { body: { a: t.file() } }, ({ body: { a } }) => [a.name, a.type]),
     ],
   })
   const head = 'Content-Disposition: form-data; name="a"; filename=""'
-  const empty: RequestInit = {
+  const unnamed = (data: string): RequestInit => ({
     method: 'POST',
     headers: { 'content-type': 'multipart/form-data; boundary=X' },
-    body: `--X\r\n${head}\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--X--\r\n`,
-  }
+    body: `--X\r\n${head}\r\nContent-Type: text/csv\r\n\r\n${data}\r\n--X--\r\n`,
+  })
+  const empty = unnamed('')
+  // The name that a form gives to a blob. Without this, it depends on the runtime.
+  assert.deepEqual(await (await http(app, '/name', unnamed('a'))).json(), ['blob', 'text/csv'])
   assert.deepEqual(await (await http(app, '/', empty)).json(), { got: null })
   assert.equal((await issuesOf(await http(app, '/must', empty)))[0].message, 'is required')
   // An empty file with a name was chosen on purpose.

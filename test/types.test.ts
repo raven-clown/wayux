@@ -2,7 +2,7 @@
 
 import * as z from 'zod'
 import { createClient } from '../src/client/client.ts'
-import { createApp, group, middleware, redirect, route, t } from '../src/index.ts'
+import { bearer, createApp, group, middleware, redirect, route, t } from '../src/index.ts'
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
@@ -107,7 +107,7 @@ export async function files() {
   await api['POST /upload']({ body: { file: 'x' } })
 }
 // @ts-expect-error not a type it can check
-t.file({ types: ['svg'] })
+export const drawing = () => t.file({ types: ['svg'] })
 route.get('/no-cookies', (c) => same<Equal<typeof c.cookies, undefined>>())
 // @ts-expect-error "c.cookies" belongs to Wayu
 middleware(() => ({ cookies: { a: '1' } }))
@@ -119,7 +119,7 @@ const loose = middleware(() => ({ user: {} }) as any)
 route.with(loose).get('/loose', (c) => c.user)
 
 // @ts-expect-error 200 does not send anyone anywhere
-redirect('/x', 200)
+export const nowhere = () => redirect('/x', 200)
 const old = route.get('/old', { returns: User }, () => redirect('/new', 301))
 const inbox = route.get('/inbox', (c) => (c.header('x') ? { unread: 1 } : redirect('/login')))
 const member = middleware((c) => (c.header('x') ? { member: 1 } : redirect('/login')))
@@ -130,6 +130,34 @@ export async function moved() {
   if (!a.error) same<Equal<typeof a.data, undefined>>()
   const b = await api['GET /inbox']()
   if (!b.error) same<Equal<typeof b.data, { unread: number } | undefined>>()
+}
+
+const byToken = bearer(async (token, c) => {
+  same<Equal<typeof token, string>>()
+  // @ts-expect-error not on the context of a middleware
+  c.nope
+  return token === c.path ? { account: { id: 1 } } : undefined
+})
+const found = bearer(async (token) => ({ row: token ? { id: 1 } : undefined }))
+route.with(found).get('/found', (c) => same<Equal<typeof c.row, { id: number }>>())
+const yesOrNo = bearer((token) => token === 'a')
+const account = route.with(byToken).get('/account', (c) => {
+  same<Equal<typeof c.account, { id: number }>>()
+  return c.account
+})
+const checked = route.with(yesOrNo).get('/checked', () => 1)
+// @ts-expect-error "c.body" belongs to Wayu
+bearer(() => ({ body: 1 }))
+// @ts-expect-error the lookup needs an await
+bearer((token) => ({ user: Promise.resolve(token) }))
+bearer((): { user: any } => ({ user: 1 }))
+export async function tokens() {
+  const api = createClient(createApp({ routes: [account, checked] }))
+  const a = await api['GET /account']()
+  if (a.error?.code === 'unauthorized') return
+  if (!a.error) same<Equal<typeof a.data, { id: number }>>()
+  // @ts-expect-error not an error of this route
+  if ((await api['GET /checked']()).error?.code === 'forbidden') return
 }
 
 const guarded = group('/g/:org', [admin, sometimes], (r) => [
@@ -144,7 +172,7 @@ const guarded = group('/g/:org', [admin, sometimes], (r) => [
   group('/in', [r.post('/body', { body: { n: t.int() } }, (c) => c.body.n + c.user.id)]),
 ])
 // @ts-expect-error a group with middleware needs a function that makes its routes
-group('/g', [admin], [route.get('/x', () => 1)])
+export const noBuilder = () => group('/g', [admin], [route.get('/x', () => 1)])
 export async function groups() {
   const api = createClient(createApp({ routes: [guarded] }))
   const a = await api['GET /g/:org/me']({ params: { org: 'x' } })

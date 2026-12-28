@@ -12,13 +12,14 @@
 - The typed client sends a form when a top-level field of the body is a `Blob` or a list of them. Before, a file became `{}`.
 - `bodyLimit` on a route is used in place of the one of the app. Files are read into memory, so keep it small and send large files to storage with a signed URL.
 - `group('/api', [auth], (r) => [r.get('/me', ...)])` puts middleware on every route of a group, with its types. The app does not start when a route in the group was made without it, so auth cannot be left out by mistake.
+- `bearer((token, c) => ...)` makes a middleware from the `Authorization` header. What you return is added to the context, with types. A missing header, another scheme, an empty token or a callback that finds nobody gives a 401 with `WWW-Authenticate: Bearer`. A value of `undefined` or `null` in the returned object counts as nobody.
 
 ### Changed
 
 - `cookies` and `cookie` now belong to the context. If a middleware of yours returns one of these names, use another name. Until then each request through it gets a 500, and `onError` gets a message that names the problem.
 - A middleware that returns a name of the context, such as `cookies` or `status`, is a type error. It always failed when it ran.
 - An app with routes does not start when `bodyLimit` is not a number, such as `NaN`. It used to run without a limit.
-- A file input that was left empty counts as missing in a form. It used to be an empty file without a name.
+- A file input that was left empty counts as missing in a form. It used to be an empty file without a name. Older versions of Deno 2 read it as text, so there it is still an error.
 
 ### Fixed
 

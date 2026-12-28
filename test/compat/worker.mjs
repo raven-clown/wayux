@@ -7,9 +7,14 @@ import { createServer } from 'node:net'
 import { join, relative, resolve } from 'node:path'
 
 const WORKER = `
-import { createApp, route, t } from 'wayux'
+import { createApp, redirect, route, t } from 'wayux'
 const app = createApp({
   routes: [
+    route.get('/old', { cookies: { a: t.string() } }, (c) => {
+      c.cookie('b', c.cookies.a)
+      return redirect('/new')
+    }),
+    route.post('/file', { body: { file: t.file({ types: ['gif'] }) } }, (c) => [c.body.file.name, c.body.file.type]),
     route.post('/add', { body: { n: t.int() }, returns: { n: t.int() } }, (c) => ({ n: c.body.n, secret: 1 })),
     route.get('/count/:n', { params: { n: t.int() } }, async function* (c) {
       for (let i = 0; i < c.params.n; i++) yield i
@@ -46,6 +51,18 @@ try {
   const counted = await (await fetch(`${url}/count/3`, { signal: limit() })).text()
   const values = [...counted.matchAll(/^data: (\d+)$/gm)].map((match) => match[1])
   assert.deepEqual(values, ['0', '1', '2'])
+  const old = await fetch(`${url}/old`, {
+    headers: { cookie: 'a=1' },
+    redirect: 'manual',
+    signal: limit(),
+  })
+  await old.body?.cancel()
+  assert.deepEqual([old.status, old.headers.get('location')], [302, '/new'])
+  assert.deepEqual(old.headers.getSetCookie(), ['b=1; Path=/; HttpOnly; Secure; SameSite=Lax'])
+  const form = new FormData()
+  form.append('file', new File(['GIF89a'], 'a.png', { type: 'image/png' }))
+  const file = await fetch(`${url}/file`, { method: 'POST', body: form, signal: limit() })
+  assert.deepEqual(await file.json(), ['a.png', 'image/gif'])
   const missing = await fetch(`${url}/missing`, { signal: limit() })
   await missing.body?.cancel()
   assert.equal(missing.status, 404)

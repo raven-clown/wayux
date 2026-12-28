@@ -10,7 +10,8 @@ export function toForm(body: unknown): FormData | URLSearchParams | undefined {
   for (const [name, value] of fields) {
     if (value === undefined) continue
     for (const item of toList(value)) {
-      if (item instanceof Blob) form.append(name, item)
+      // Bun sends a blob without a name as a file that has none.
+      if (item instanceof Blob) form.append(name, item, (item as File).name ?? 'blob')
       else form.append(name, toText(name, item))
     }
   }

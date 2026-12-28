@@ -34,7 +34,7 @@ type Added<R, V = Awaited<R>> = [Extract<V, void | undefined>] extends [never]
 type Values<V, X = Exclude<V, void | undefined | Response>> = [X] extends [never] ? {} : X
 
 // Turns a name that Wayu uses itself into a message the editor can show.
-type CheckNames<R, K = TakenIn<Awaited<R>>> = [K] extends [never]
+export type CheckNames<R, K = TakenIn<Awaited<R>>> = [K] extends [never]
   ? unknown
   : `"c.${K & string}" belongs to Wayu, so use another name`
 type TakenIn<V> = V extends Response
