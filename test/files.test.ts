@@ -149,13 +149,17 @@ test('bodyLimit on a route is used in place of the one of the app', async () => 
   assert.deepEqual([await send('/less', 10), await send('/less', 11)], [200, 413])
 })
 
-test('a list of another library takes one value from a form', async () => {
-  const body = z.object({ files: z.array(z.file()), tags: z.array(z.string()) })
+test('a list of another library takes one file, and still gets text as it was sent', async () => {
+  const split = (value: unknown) => (typeof value === 'string' ? value.split(',') : value)
+  const body = z.object({
+    files: z.array(z.file()),
+    tags: z.preprocess(split, z.array(z.string())),
+  })
   const app = createApp({
     routes: [route.post('/', { body }, (c) => [c.body.files.length, c.body.tags])],
   })
-  const one = await http(app, '/', form(['files', file('a')], ['tags', 'x']))
-  assert.deepEqual(await one.json(), [1, ['x']])
+  const one = await http(app, '/', form(['files', file('a')], ['tags', 'x,y']))
+  assert.deepEqual(await one.json(), [1, ['x', 'y']])
   const two = form(['files', file('a')], ['files', file('b')], ['tags', 'x'], ['tags', 'y'])
   assert.deepEqual(await (await http(app, '/', two)).json(), [2, ['x', 'y']])
 })

@@ -21,6 +21,8 @@ type Filled = {
 
 const NAME = /^[\w!#$%&'*+.^`|~-]+$/
 const ATTRIBUTE = /^[\x20-\x3a\x3c-\x7e]+$/
+/** Browsers drop a cookie that is larger. */
+const MAX_SIZE = 4096
 const SAME_SITE = { strict: 'Strict', lax: 'Lax', none: 'None' }
 
 /** One `set-cookie` header. A value of null deletes the cookie. */
@@ -32,9 +34,13 @@ export function toSetCookie(
   if (!NAME.test(name)) throw new TypeError(`"${name}" is not a valid cookie name`)
   const problem = findProblem(name, { maxAge, path, domain, httpOnly, secure, sameSite })
   if (problem) throw new TypeError(`Cookie "${name}": ${problem}`)
+  const text = encodeURIComponent(value ?? '')
+  if (name.length + text.length > MAX_SIZE) {
+    throw new TypeError(`Cookie "${name}": the name and the value are over ${MAX_SIZE} bytes`)
+  }
   const age = value === null ? 0 : maxAge
   return [
-    `${name}=${encodeURIComponent(value ?? '')}`,
+    `${name}=${text}`,
     age !== undefined && `Max-Age=${age}`,
     domain && `Domain=${domain}`,
     `Path=${path}`,

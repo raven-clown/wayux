@@ -114,6 +114,14 @@ test('a cookie that a browser would refuse or misread throws', async () => {
       message,
     )
   }
+  // The name counts too, and each of these letters is 9 bytes once it is encoded.
+  for (const value of ['x'.repeat(4096), '\u0e2a'.repeat(456)]) {
+    await assert.rejects(
+      cookiesOf((c) => c.cookie('a', value)),
+      /Cookie "a": the name and the value are over 4096 bytes/,
+    )
+  }
+  assert.equal((await cookiesOf((c) => c.cookie('a', 'x'.repeat(4095)))).length, 1)
   assert.deepEqual(await cookiesOf((c) => c.cookie('__Host-a', 'x')), [
     '__Host-a=x; Path=/; HttpOnly; Secure; SameSite=Lax',
   ])

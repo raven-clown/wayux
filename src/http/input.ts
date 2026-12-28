@@ -194,7 +194,10 @@ async function parseForm(bytes: Uint8Array, contentType: string, known: Lists): 
   const headers = { 'content-type': contentType }
   const form = await new Response(bytes as BodyInit, { headers }).formData()
   const pairs = [...(form as unknown as Iterable<[string, string | File]>)]
-  const lists: Lists = new Map(pairs.map(([key]) => [key, known.get(key) ?? 'repeated']))
+  // One text stays as it was sent, because a schema may split it into a list itself.
+  const kindOf = (key: string, value: string | File) =>
+    typeof value === 'string' ? 'repeated' : (known.get(key) ?? 'repeated')
+  const lists: Lists = new Map(pairs.map(([key, value]) => [key, kindOf(key, value)]))
   const out: Pairs = Object.create(null)
   for (const [key, sent] of pairs) {
     let value = sent

@@ -31,12 +31,14 @@ export function bearer<R extends Maybe<object | boolean | null | undefined | voi
   }) as Middleware<any, any>
 }
 
-/** `{ user: undefined }` and `{ user: false }` are lookups that found nobody. */
+/** `{ user: undefined }`, `{ user: false }` and `{ user: [] }` are lookups that found nobody. */
 function isRefused(found: unknown): boolean {
   if (!found) return true
   if (typeof found !== 'object' || found instanceof Response) return false
   const entries = Object.entries(found)
   const late = entries.find(([, value]) => isPromise(value))
   if (late) throw new TypeError(`"${late[0]}" is a promise, so bearer needs an await before it`)
-  return !entries.length || entries.some(([, value]) => !value)
+  return !entries.length || entries.some(([, value]) => isEmpty(value))
 }
+
+const isEmpty = (value: unknown) => !value || (Array.isArray(value) && !value.length)

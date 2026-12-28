@@ -108,6 +108,8 @@ test('an object with an empty value is not a login', async () => {
     { user: false },
     { user: 0 },
     { user: '' },
+    // The rows of a query that found nobody.
+    { user: [] },
     { user: { id: 0, isAdmin: false, deletedAt: null } },
   ]
   const app = createApp({
@@ -119,7 +121,7 @@ test('an object with an empty value is not a login', async () => {
   const call = async (path: string) =>
     (await http(app, path, { headers: { authorization: 'Bearer x' } })).status
   const statuses = await Promise.all(results.map((_, i) => call(`/${i}`)))
-  assert.deepEqual(statuses, [...Array(10).fill(401), 200])
+  assert.deepEqual(statuses, [...Array(11).fill(401), 200])
   assert.equal(await call('/stop'), 418)
 })
 
