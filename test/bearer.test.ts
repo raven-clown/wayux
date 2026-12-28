@@ -96,6 +96,15 @@ test('a callback may answer with yes or no, and one that breaks is not a 401', a
 
 test('an object with an empty value is not a login', async () => {
   const login = (found: unknown) => bearer(() => found as object)
+  class Account {
+    #id: number
+    constructor(id: number) {
+      this.#id = id
+    }
+    get id() {
+      return this.#id
+    }
+  }
   const results = [
     { user: undefined },
     { user: null },
@@ -110,7 +119,12 @@ test('an object with an empty value is not a login', async () => {
     { user: '' },
     // The rows of a query that found nobody.
     { user: [] },
+    // Redis gives this for a hash that does not exist.
+    { user: {} },
+    { user: Object.create(null) },
     { user: { id: 0, isAdmin: false, deletedAt: null } },
+    // A class may keep everything in private fields.
+    { user: new Account(1) },
   ]
   const app = createApp({
     routes: [
@@ -121,7 +135,7 @@ test('an object with an empty value is not a login', async () => {
   const call = async (path: string) =>
     (await http(app, path, { headers: { authorization: 'Bearer x' } })).status
   const statuses = await Promise.all(results.map((_, i) => call(`/${i}`)))
-  assert.deepEqual(statuses, [...Array(11).fill(401), 200])
+  assert.deepEqual(statuses, [...Array(13).fill(401), 200, 200])
   assert.equal(await call('/stop'), 418)
 })
 

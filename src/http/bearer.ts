@@ -31,7 +31,7 @@ export function bearer<R extends Maybe<object | boolean | null | undefined | voi
   }) as Middleware<any, any>
 }
 
-/** `{ user: undefined }`, `{ user: false }` and `{ user: [] }` are lookups that found nobody. */
+/** `{ user: undefined }`, `{ user: [] }` and `{ user: {} }` are lookups that found nobody. */
 function isRefused(found: unknown): boolean {
   if (!found) return true
   if (typeof found !== 'object' || found instanceof Response) return false
@@ -41,4 +41,10 @@ function isRefused(found: unknown): boolean {
   return !entries.length || entries.some(([, value]) => isEmpty(value))
 }
 
-const isEmpty = (value: unknown) => !value || (Array.isArray(value) && !value.length)
+function isEmpty(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return !value
+  if (Array.isArray(value)) return !value.length
+  // An instance of a class may keep everything in private fields, so it is never empty.
+  const parent = Object.getPrototypeOf(value)
+  return (parent === null || parent === Object.prototype) && !Object.keys(value).length
+}
