@@ -24,5 +24,5 @@ curl localhost:9090/readyz
 ## Check the types
 
 ```sh
-deno task check
+deno task check                   # runs deno check main.ts
 ```
