@@ -2,7 +2,7 @@
 
 import * as z from 'zod'
 import { createClient } from '../src/client/client.ts'
-import { createApp, group, middleware, route, t } from '../src/index.ts'
+import { createApp, group, middleware, redirect, route, t } from '../src/index.ts'
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
@@ -74,6 +74,20 @@ export async function status() {
   if (!b.error) same<Equal<typeof b.data, undefined>>()
   const c = await statuses['GET /raw']()
   if (!c.error) same<Equal<typeof c.data, unknown>>()
+}
+
+// @ts-expect-error 200 does not send anyone anywhere
+redirect('/x', 200)
+const old = route.get('/old', { returns: User }, () => redirect('/new', 301))
+const inbox = route.get('/inbox', (c) => (c.header('x') ? { unread: 1 } : redirect('/login')))
+const member = middleware((c) => (c.header('x') ? { member: 1 } : redirect('/login')))
+route.with(member).get('/member', (c) => same<Equal<typeof c.member, number>>())
+export async function moved() {
+  const api = createClient(createApp({ routes: [old, inbox] }))
+  const a = await api['GET /old']()
+  if (!a.error) same<Equal<typeof a.data, undefined>>()
+  const b = await api['GET /inbox']()
+  if (!b.error) same<Equal<typeof b.data, { unread: number } | undefined>>()
 }
 
 const item = route.get('/items/:id', { params: { id: t.int() } }, (c) => c.params.id)

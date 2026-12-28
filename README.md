@@ -64,6 +64,9 @@ Try it with `npm i wayux@next`. The newest parts may still wait for the next bet
 ```ts
 // The reply is a 201, and the OpenAPI document says so.
 route.post('/users', { status: 201, body: NewUser, returns: User }, (c) => create(c.body))
+
+// A relative path works on every runtime. The default status is 302.
+route.get('/old', () => redirect('/new', 301))
 ```
 
 ## What is different

@@ -10,6 +10,7 @@ import type {
   FailFn,
   MergeAdds,
 } from './middleware.ts'
+import type { Redirect } from './redirect.ts'
 
 type SuccessStatus = 200 | 201 | 202 | 203 | 206 | 207 | 208 | 226 | EmptyStatus
 type EmptyStatus = 204 | 205
@@ -103,21 +104,23 @@ export type Json<T> = unknown extends T
           : never
 
 /** What the client gets back. */
-type OutputOf<O, R> = O extends { status: EmptyStatus }
-  ? R extends Response
-    ? unknown
-    : undefined
-  : O extends { returns: infer S }
-    ? R extends AsyncIterable<any>
-      ? AsyncIterable<Out<S>>
-      : Out<S>
-    : R extends Response
+type OutputOf<O, R> = R extends Redirect
+  ? undefined
+  : O extends { status: EmptyStatus }
+    ? R extends Response
       ? unknown
-      : R extends AsyncIterable<infer E>
-        ? AsyncIterable<Json<E>>
-        : R extends void
-          ? undefined
-          : Json<R>
+      : undefined
+    : O extends { returns: infer S }
+      ? R extends AsyncIterable<any>
+        ? AsyncIterable<Out<S>>
+        : Out<S>
+      : R extends Response
+        ? unknown
+        : R extends AsyncIterable<infer E>
+          ? AsyncIterable<Json<E>>
+          : R extends void
+            ? undefined
+            : Json<R>
 
 /** What the handler may return. */
 type Returnable<O> = O extends { returns: infer S }
