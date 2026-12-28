@@ -5,6 +5,7 @@ import { bodyReader, paramReader, queryReader } from './input.ts'
 import type { AnyMiddleware } from './middleware.ts'
 import { type Report, sender } from './reply.ts'
 import type { AnyRoute } from './route-types.ts'
+import { isBodyless } from './web.ts'
 
 /** Does all the work it can at startup, so a request only runs what its route needs. */
 export function compile(
@@ -14,15 +15,17 @@ export function compile(
   report: Report,
 ): Runner {
   const { options, handler } = route
+  const { status } = options
   const name = `${route.method} ${route.path}`
   if (options.body && route.method === 'GET') {
     throw new Error(`${name}: GET requests cannot have a body`)
   }
+  if (status !== undefined) checkStatus(status, options.returns !== undefined, name)
   const use = order([...shared, ...(options.use ?? [])])
   const readParams = paramReader(route.path, options.params, name)
   const readQuery = options.query && queryReader(options.query)
   const readBody = options.body && bodyReader(options.body, limit)
-  const send = sender(options.returns, report)
+  const send = sender(options, report)
 
   const call = (c: Context) => {
     const result = handler(c)
@@ -43,6 +46,16 @@ export function compile(
   )
   return (c, values) => {
     c.route = route.path
+    if (status) c.status = status
     return run(c, values)
+  }
+}
+
+function checkStatus(status: number, hasReturns: boolean, name: string) {
+  if (!Number.isInteger(status) || status < 200 || status > 299) {
+    throw new Error(`${name}: "status" must be from 200 to 299. Errors go in "errors"`)
+  }
+  if (hasReturns && isBodyless(status)) {
+    throw new Error(`${name}: a ${status} has no body, so remove "returns" or change "status"`)
   }
 }

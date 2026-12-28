@@ -30,6 +30,12 @@ const PROBLEM: JsonSchema = {
   },
 }
 const PROBLEM_REF = { $ref: '#/components/schemas/Problem' }
+const SUCCESS: Record<number, string> = {
+  200: 'OK',
+  201: 'Created',
+  202: 'Accepted',
+  204: 'No Content',
+}
 
 export function openapi(
   routes: readonly AnyRoute[],
@@ -104,10 +110,14 @@ function responses({ path, options }: AnyRoute, hasInput: boolean) {
   for (const [code, status] of Object.entries(errors)) {
     byStatus.set(status, [code, ...(byStatus.get(status) ?? [])])
   }
-  const json = options.returns && { schema: toSchema(options.returns).json }
+  const { status = 200, returns } = options
+  const json = returns && { schema: toSchema(returns).json }
   return {
     default: problem('Error', PROBLEM_REF),
-    200: { description: 'OK', ...(json && { content: { 'application/json': json } }) },
+    [status]: {
+      description: SUCCESS[status] ?? 'Success',
+      ...(json && { content: { 'application/json': json } }),
+    },
     ...Object.fromEntries(
       [...byStatus].map(([status, codes]) => {
         const only = { properties: { code: { enum: codes } } }

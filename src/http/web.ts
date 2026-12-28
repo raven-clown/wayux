@@ -71,8 +71,8 @@ export function join(chunks: readonly Uint8Array[], size: number): Uint8Array {
 }
 
 /** These replies must not have a body. */
-export const isEmpty = (method: string, status: number) =>
-  method === 'HEAD' || status === 204 || status === 304
+export const isEmpty = (method: string, status: number) => method === 'HEAD' || isBodyless(status)
+export const isBodyless = (status: number) => status === 204 || status === 205 || status === 304
 
 /** Closes a stream nobody will read. It may be in use or already broken, which is fine here. */
 export const discard = (stream: ReadableStream) => void stream.cancel().catch(() => {})

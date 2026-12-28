@@ -116,7 +116,8 @@ async function readResult(response: Response, signal: AbortSignal): Promise<Resu
 function readData(response: Response, type: string, signal: AbortSignal): unknown {
   if (type.startsWith('text/event-stream')) return readEvents(response, signal)
   if (type.includes('json')) return response.json()
-  return response.status === 204 ? undefined : response.text()
+  // An empty text still has its type. Without one, the handler returned nothing.
+  return type ? response.text() : response.text().then((text) => text || undefined)
 }
 
 const problem = (code: ClientCode, status: number, detail: string): Problem => ({

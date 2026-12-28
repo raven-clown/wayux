@@ -114,7 +114,8 @@ function send(reply: Reply, input: IncomingMessage, out: ServerResponse, isDrain
     return void out.end()
   }
   if (status !== 204 && status !== 304) {
-    headers['content-length'] = String(reply.body ? Buffer.byteLength(reply.body) : 0)
+    const hasSize = reply.body && status !== 205
+    headers['content-length'] = String(hasSize ? Buffer.byteLength(reply.body!) : 0)
   }
   out.writeHead(status, headers)
   out.end(body)

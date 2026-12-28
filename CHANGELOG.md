@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- `status` on a route sets the status of its reply: `route.post('/users', { status: 201 }, ...)`. The OpenAPI document shows it in place of 200, and the handler can still change `c.status`. Only success statuses are allowed, such as 201 or 204. With 204 or 205 the reply is always empty, whatever the handler returns, unless that is a `Response`.
+
 ### Fixed
 
 - An error with a less common status, such as 423, gets the standard title of that status, such as `Locked`. It used to get `Error`.
+- The client gives `undefined` for every empty reply of a handler that returns nothing, as the types say. With a status other than 204 it used to give an empty string.
+- A 205 never has a body. `app.fetch` used to fail with a 500 on Node when the handler returned a value, and Bun sent the value.
 
 ## 0.2.0-beta.2
 

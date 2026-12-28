@@ -225,7 +225,7 @@ The default status is 200. To send another one, set it in the handler.
 c.status = 201
 ```
 
-A shorter way, a `status` option on the route, is planned for 0.2.
+From 0.2 you can put it on the route instead: `status: 201`, next to `body` and `returns`. The OpenAPI document then shows it too.
 
 ## The main differences
 

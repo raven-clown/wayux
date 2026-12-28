@@ -1,32 +1,33 @@
 import { isPromise, type Maybe } from '../base/promise.ts'
 import { describe, type Schema, toSchema, validation } from '../schema/schema.ts'
-import type { SchemaLike } from '../schema/standard.ts'
 import type { Context, Reply } from './context.ts'
 import { type Fail, toProblem } from './errors.ts'
+import type { RouteOptions } from './route-types.ts'
 import { isStream, streamReply } from './stream.ts'
-import { PLAIN_TEXT } from './web.ts'
+import { isBodyless, PLAIN_TEXT } from './web.ts'
 
 /** Tells the app about an error the client must not see. */
 export type Report = (error: unknown, c: Context) => void
 
 /** Builds the function that turns a handler's result into a reply. */
-export function sender(returns: SchemaLike | undefined, report: Report) {
+export function sender({ returns, status: own }: RouteOptions, report: Report) {
   const schema = returns && toSchema(returns)
   const clean = (value: unknown) => (schema ? cleanWith(schema, value) : value)
+  // The type of such a route tells the client to expect nothing.
+  const bodyless = own && isBodyless(own) ? own : undefined
 
   return (c: Context, result: unknown): Reply => {
     if (result instanceof Response) return fromResponse(result)
+    if (c.status === bodyless) return emptyReply(bodyless)
     if (isStream(result)) return streamReply(c, result, clean, report)
     const value = clean(result)
-    if (value === undefined) {
-      return { status: c.status === 200 ? 204 : c.status, headers: {}, body: null }
-    }
-    if (typeof value === 'string' && !schema) {
-      return reply(c.status, PLAIN_TEXT, value)
-    }
+    if (value === undefined) return emptyReply(!own && c.status === 200 ? 204 : c.status)
+    if (typeof value === 'string' && !schema) return reply(c.status, PLAIN_TEXT, value)
     return reply(c.status, 'application/json', JSON.stringify(value))
   }
 }
+
+const emptyReply = (status: number): Reply => ({ status, headers: {}, body: null })
 
 const reply = (status: number, type: string, body: string): Reply => ({
   status,

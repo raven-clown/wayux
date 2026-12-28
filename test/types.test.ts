@@ -55,6 +55,26 @@ const feed = route.get('/feed', async function* () {
 route.get('/x', { returns: User }, () => ({ id: 'one', name: 'a' }))
 // @ts-expect-error ":uid" is not in the path
 route.get('/x/:id', { params: { uid: t.int() } }, () => 1)
+// @ts-expect-error an error status belongs in "errors"
+route.get('/x', { status: 404 }, () => 1)
+// @ts-expect-error a redirect is not a success
+route.get('/x', { status: 302 }, () => 1)
+
+const made = route.post('/made', { status: 201, body: User, returns: User }, (c) => {
+  same<Equal<typeof c.status, number>>()
+  return c.body
+})
+const removed = route.delete('/made', { status: 204 }, () => true)
+const raw = route.get('/raw', { status: 204 }, () => new Response('x'))
+const statuses = createClient(createApp({ routes: [made, removed, raw] }))
+export async function status() {
+  const a = await statuses['POST /made']({ body: { id: 1, name: 'a' } })
+  if (!a.error) same<Equal<typeof a.data.id, number>>()
+  const b = await statuses['DELETE /made']()
+  if (!b.error) same<Equal<typeof b.data, undefined>>()
+  const c = await statuses['GET /raw']()
+  if (!c.error) same<Equal<typeof c.data, unknown>>()
+}
 
 const item = route.get('/items/:id', { params: { id: t.int() } }, (c) => c.params.id)
 const list = route.get('/items', () => [1])

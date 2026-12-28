@@ -57,6 +57,15 @@ else console.log(data.name) // string
 
 All of these are tested. See [docs/VERSIONS.md](docs/VERSIONS.md).
 
+## New in 0.2
+
+Try it with `npm i wayux@next`. The newest parts may still wait for the next beta, see the [changelog](CHANGELOG.md).
+
+```ts
+// The reply is a 201, and the OpenAPI document says so.
+route.post('/users', { status: 201, body: NewUser, returns: User }, (c) => create(c.body))
+```
+
 ## What is different
 
 - **No hidden scopes.** Middleware runs top to bottom and applies where you list it. There is no plugin encapsulation to learn.
