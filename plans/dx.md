@@ -51,9 +51,9 @@ route.get('/me', { cookies: { session: t.optional(t.string()) } }, (c) => {
 - `cookies` is checked like `query`. A route without it does not parse the header.
 - `c.cookie(name, value, options)` sets one. Defaults: `Path=/`, `HttpOnly`, `SameSite=Lax` and `Secure`. `Secure` is on even for plain http, because a server behind a proxy sees http, and browsers allow it on `http://localhost`. `maxAge` is in seconds. `c.cookie(name, null)` deletes it.
 - A cookie name must be an HTTP token, or `c.cookie` throws. Values are encoded.
-- `cookies` and `cookie` become reserved names on the context. A middleware that returns them is a type error, and at run time each request through it fails with a 500 and a clear message to `onError`. Say so in the CHANGELOG.
+- `cookies` and `cookie` become reserved names on the context. A middleware that returns them compiles, but each request through it fails with a 500 and a clear message to `onError`. Say so in the CHANGELOG.
 
-**Tests:** names that start the same, a bad name, encoded values, several cookies in one reply, cookies survive an error reply, the reserved-name type error and message.
+**Tests:** names that start the same, a bad name, encoded values, several cookies in one reply, cookies survive an error reply, the message for a reserved name.
 
 ## D-4 File uploads
 **Files:** those of [M3-4](m3.md), and `src/client/send.ts`, `src/client/types.ts`

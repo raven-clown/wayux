@@ -1,31 +1,33 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.3
+
+The parts most APIs need: reply statuses, redirects, cookies, file uploads and login by token. Try it with `npm i wayux@next`. Most apps need no change. Read "Upgrade" if your middleware returns `cookies` or `cookie`. Read it too if you set `bodyLimit` or read files from forms.
 
 ### Added
 
-- `status` on a route sets the status of its reply: `route.post('/users', { status: 201 }, ...)`. The OpenAPI document shows it in place of 200, and the handler can still change `c.status`. Only success statuses are allowed, such as 201 or 204. With 204 or 205 the reply is always empty, whatever the handler returns, unless that is a `Response`.
-- `redirect('/new')` in a handler or a middleware sends the caller to another path or URL. The status is 302, or the one you name: `redirect('/new', 301)`. The typed client types it as `undefined`. Over the network `fetch` follows the redirect, so you get the page it ends on. A client that calls the app inside the process does not follow it, and gives a `bad_response` error with the status and the headers.
+- `status` on a route sets the status of its reply: `route.post('/users', { status: 201 }, ...)`. The OpenAPI document shows it too. With 204 or 205 the reply is empty, unless the handler returns a `Response`.
+- `redirect('/new')` in a handler or a middleware sends the caller to another path or URL. The status is 302, or the one you name: `redirect('/new', 301)`. Over the network, the typed client follows the redirect. When it calls the app inside the process, it gives a `bad_response` error with the status and the headers.
 - `cookies` on a route reads cookies, checks them like the query and shows them in the OpenAPI document: `{ cookies: { session: t.optional(t.string()) } }`. A cookie that does not pass gives a 422.
-- `c.cookie(name, value, options)` sets a cookie, and a value of `null` deletes it. The defaults are safe: `Path=/`, `HttpOnly`, `Secure` and `SameSite=Lax`. The value is encoded. A cookie that browsers refuse throws, such as `sameSite: 'none'` without `secure`.
-- `t.file({ max, types })` checks an uploaded file. `types` can be `png`, `jpeg`, `webp`, `gif` and `pdf`. The first bytes decide, not the name or the type that the client sends, and `file.type` in the handler is the real one. The OpenAPI document shows such a body as `multipart/form-data`.
-- The typed client sends a form when a top-level field of the body is a `Blob` or a list of them. Before, a file became `{}`. A form cannot carry an empty list, so that field is left out.
-- `bodyLimit` on a route is used in place of the one of the app. Files are read into memory, so keep it small and send large files to storage with a signed URL. Bun itself stops at 128 MB.
-- `group('/api', [auth], (r) => [r.get('/me', ...)])` puts middleware on every route of a group, with its types. The app does not start when a route in the group was made without it, so auth cannot be left out by mistake.
-- `bearer((token, c) => ...)` makes a middleware from the `Authorization` header. What you return is added to the context, with types. A missing header, another scheme, an empty token or a callback that finds nobody gives a 401 with `WWW-Authenticate: Bearer`. An empty value in the returned object, such as `undefined`, `null` or `false`, counts as nobody. So return `{ user }` and keep fields that may be empty inside the user.
+- `c.cookie(name, value, options)` sets a cookie. A value of `null` deletes it. The defaults are safe: `Path=/`, `HttpOnly`, `Secure` and `SameSite=Lax`. Wayu encodes the value. It throws for a cookie that browsers refuse, such as `sameSite: 'none'` without `secure`.
+- `t.file({ max, types })` checks an uploaded file. `types` can be `png`, `jpeg`, `webp`, `gif` and `pdf`. With `types`, the first bytes of the file decide, and `file.type` in the handler is the real type. Without `types`, any file passes and `file.type` is what the client sent.
+- The typed client sends a form when a top-level body field is a `Blob` or a list of them. Before, a file became `{}`. A form cannot carry an empty list, so the client leaves that field out.
+- `bodyLimit` on a route replaces the limit of the app for that route. Wayu reads files into memory, so keep the limit small. Send large files to storage with a signed URL. Bun itself stops at 128 MB.
+- `group('/api', [auth], (r) => [r.get('/me', ...)])` puts middleware on every route of a group, with its types. The app does not start when a route in the group does not have that middleware. So you cannot leave out auth by mistake.
+- `bearer((token, c) => ...)` makes a middleware that reads the token from the `Authorization` header. Wayu adds what you return to the context, with types. Without a token, the reply is a 401. An empty value also gives a 401, such as `{ user: undefined }` or `{ isAdmin: false }`. So keep fields that may be empty inside the `user` object.
 
-### Changed
+### Upgrade
 
-- `cookies` and `cookie` now belong to the context. If a middleware of yours returns one of these names, use another name. Until then each request through it gets a 500, and `onError` gets a message that names the problem.
-- An app with routes does not start when `bodyLimit` is not a number, such as `NaN`. It used to run without a limit.
-- A file input that was left empty counts as missing in a form. It used to be an empty file without a name. Older versions of Deno 2 read it as text, so there it is still an error. A file with content but no name is called `blob`.
+- `cookies` and `cookie` now belong to the context, so a middleware cannot return them. The code still compiles, but each request through that middleware gets a 500. Old: `middleware((c) => ({ cookies: read(c) }))`. New: `middleware((c) => ({ jar: read(c) }))`.
+- The app does not start when `bodyLimit` is not a number. Before, it ran without a limit. Old: `bodyLimit: Number(process.env.LIMIT)`, which is `NaN` without the variable. New: `bodyLimit: Number(process.env.LIMIT ?? 1_000_000)`.
+- A file input where nobody chose a file now counts as missing. Old: `if (c.body.photo.size === 0)`. New: `if (!c.body.photo)`. Older versions of Deno 2 read it as text, so there it gives a 422. A file with content but no name is now called `blob`.
 
 ### Fixed
 
-- A Zod list in a form takes a single value too, as it does in the query. With Valibot this works for `body: { tags: v.array(...) }`, not yet for a whole `v.object`.
-- An error with a less common status, such as 423, gets the standard title of that status, such as `Locked`. It used to get `Error`.
-- The client gives `undefined` for every empty reply of a handler that returns nothing, as the types say. With a status other than 204 it used to give an empty string.
-- A 205 never has a body. `app.fetch` used to fail with a 500 on Node when the handler returned a value, and Bun sent the value.
+- A Zod list in a form also takes a single value, as in the query. With Valibot this works for `body: { tags: v.array(...) }`. It does not work yet for a whole `v.object`.
+- An error with a less common status, such as 423, gets the standard title of that status, such as `Locked`. Before, it got `Error`.
+- The client gives `undefined` for every empty reply of a handler that returns nothing, as the types say. Before, it gave an empty string when the status was not 204.
+- A 205 reply never has a body. Before, `app.fetch` failed with a 500 on Node when the handler returned a value. Bun sent the value.
 
 ## 0.2.0-beta.2
 
