@@ -1,6 +1,6 @@
 import type { App } from '../app/app.ts'
 import { isPromise, type Maybe } from '../base/promise.ts'
-import { streaming } from '../http/web.ts'
+import { bunFetch, streaming } from '../http/web.ts'
 import type { Listener } from './listener.ts'
 
 // In seconds. The first is what Bun does by itself, the second is the most it allows.
@@ -28,6 +28,20 @@ function patient(fetch: App['fetch']) {
   }
 }
 
+/** Bun looks up the paths without params faster than we can. Before 1.2.3 it ignores `routes`. */
+function handlersOnBun(app: App<any>) {
+  const createFetch = bunFetch.get(app.fetch)
+  if (!createFetch) return { fetch: patient(app.fetch) }
+  // Other paths, such as `/a/../b`, are for our own router.
+  const paths = app.routes
+    .map((r) => r.path)
+    .filter((path) => /^(\/|(\/[\w~-][\w~.-]*)+)$/.test(path))
+  return {
+    routes: Object.fromEntries(paths.map((path) => [path, patient(createFetch(path))])),
+    fetch: patient(createFetch()),
+  }
+}
+
 /** Opens a port on Node, Bun or Deno. */
 export async function listen(app: App<any>, port: number, hostname?: string): Promise<Listener> {
   const { Bun, Deno } = globalThis as any
@@ -40,10 +54,11 @@ export async function listen(app: App<any>, port: number, hostname?: string): Pr
     return response
   }
   if (Bun) {
-    const server = Bun.serve({ ...where, fetch: patient(app.fetch) })
+    const server = Bun.serve({ ...where, ...handlersOnBun(app) })
     return {
       port: server.port,
-      drain: () => server.reload({ fetch: patient(fetchAndClose) }),
+      // Without `routes`, Bun would keep the ones it has.
+      drain: () => server.reload({ routes: {}, fetch: patient(fetchAndClose) }),
       close: () => server.stop(),
       // Bun before 1.4 ignores this after `stop()`. The limit above ends those connections.
       cut: () => server.stop(true),

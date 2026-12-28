@@ -63,10 +63,11 @@ Each release does one thing that a user can notice.
 | Version | Contents | Ready when |
 |---|---|---|
 | 0.2.0-beta.1 | Less work per request on Node and Bun, a speed check in CI | Against Fastify, Elysia and Hono, no rival is more than 5% ahead in any column of the README benchmark, on Node and Bun. If one still is, it ships anyway and the README shows it |
-| 0.2.0-beta.2 | `status` and `redirect`, typed cookies, file uploads with `t.file`, `group` with middleware, `bearer` | Each one has a test for the types users see, and a sample in the README |
-| 0.2.0-beta.3 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
-| 0.2.0-beta.4 | `wayux/kafka`: publish, consume, order by key | The contract passes on Kafka |
-| 0.2.0-beta.5 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
+| 0.2.0-beta.2 | The path fixes of 0.1.4 | `c.path`, the route and its params agree on Node, Bun, Deno and Workers |
+| 0.2.0-beta.3 | `status` and `redirect`, typed cookies, file uploads with `t.file`, `group` with middleware, `bearer` | Each one has a test for the types users see, and a sample in the README |
+| 0.2.0-beta.4 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
+| 0.2.0-beta.5 | `wayux/kafka`: publish, consume, order by key | The contract passes on Kafka |
+| 0.2.0-beta.6 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
 | 0.2.0 | Speed of events, docs | Redis and Kafka are at most 20% behind their own client libraries, or the docs show the number and the reason |
 
 **Breaks:** people who wrote their own broker. `publish` gets a third argument. A middleware that returns `cookies` or `cookie` no longer compiles, and fails each request with a 500, because the context now uses those names.

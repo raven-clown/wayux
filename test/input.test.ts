@@ -211,8 +211,14 @@ test('a field may be named like something every object has', async () => {
       route.post('/strict', { body: { valueOf: t.string() } }, () => 1),
       route.get('/row', { returns: { toString: t.string() } }, () => new Row()),
       route.get('/p/:constructor', (c) => c.params.constructor),
+      route.get('/list', { query: { constructor: t.array(t.string()) } }, (c) => c.query),
     ],
   })
+  const list = await http(app, '/list?constructor=a')
+  assert.deepEqual(await list.json(), { constructor: ['a'] })
+  const form = new URLSearchParams('constructor=a&toString=b')
+  const sent = await http(app, '/', { method: 'POST', body: form })
+  assert.deepEqual(await sent.json(), { constructor: 'a', toString: 'b' })
   assert.equal(await (await http(app, '/p/x')).text(), 'x')
   const empty = await http(app, '/', json({}))
   assert.equal(empty.status, 200)
@@ -349,4 +355,41 @@ test('a whole object schema works as the query', async () => {
   const query = t.object({ tag: t.array(t.string()), n: t.int() }) as any
   const app = createApp({ routes: [route.get('/', { query }, (c) => c.query as object)] })
   assert.deepEqual(await (await http(app, '/?tag=a&n=1')).json(), { tag: ['a'], n: 1 })
+})
+
+test('date and date-time check the calendar and clock', async () => {
+  const app = createApp({
+    routes: [
+      route.post('/day', { body: t.string({ format: 'date' }) }, (c) => c.body),
+      route.post('/time', { body: t.string({ format: 'date-time' }) }, (c) => c.body),
+    ],
+  })
+  for (const day of ['2026-13-01', '2026-02-30', '1900-02-29', '2026-04-31', '2026-01-00']) {
+    const response = await http(app, '/day', json(day))
+    assert.equal(response.status, 422, day)
+    assert.equal((await response.json()).issues[0].message, 'must be a valid date')
+  }
+  assert.equal((await http(app, '/day', json('2000-02-29'))).status, 200)
+  for (const time of [
+    '2026-02-29T12:00:00Z',
+    '2026-01-01T24:00:00Z',
+    '2026-01-01T25:00:00Z',
+    '2026-01-01T10:60:00Z',
+    '2026-01-01T10:61:00Z',
+    '2026-01-01T10:00:61Z',
+    '2026-01-01T10:00:00+24:00',
+    '2026-01-01T10:00:00+99:99',
+    '2026-01-01T10:00:00-05:60',
+    '2026-01-01T12:00:60Z',
+  ]) {
+    assert.equal((await http(app, '/time', json(time))).status, 422, time)
+  }
+  for (const time of [
+    '2024-02-29T12:34:56.123456+07:00',
+    '2016-12-31T23:59:60Z',
+    '2016-12-31T18:59:60-05:00',
+    '2017-01-01T05:29:60+05:30',
+  ]) {
+    assert.equal((await http(app, '/time', json(time))).status, 200, time)
+  }
 })

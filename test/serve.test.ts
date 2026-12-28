@@ -297,15 +297,16 @@ test('a body that something else already read is an error, not a wait without en
 })
 
 test('Bun always has a limit for a quiet connection', async () => {
-  let fetchOnBun: any
+  let handlers: any
   const serveFake = (options: any) => {
-    fetchOnBun = options.fetch
+    handlers = options
     return { port: 1 }
   }
   const limitsOf = async (path: string) => {
     const limits: number[] = []
     const timeout = (_: Request, seconds: number) => void limits.push(seconds)
-    const response = await fetchOnBun(new Request(`http://x${path}`), { timeout })
+    const handler = handlers.routes[path] ?? handlers.fetch
+    const response = await handler(new Request(`http://x${path}`), { timeout })
     await response.body?.cancel()
     return limits
   }

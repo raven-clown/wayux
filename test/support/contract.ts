@@ -33,11 +33,16 @@ export async function contract(make: () => Broker, dead: (group: string) => Prom
     ],
   })
   await app.start()
-  assert.equal((await app.ready()).ok, true)
-  await assert.rejects(bus.publish(Placed, { id: 'x' as any }), /id must be an integer/)
-  for (const id of [1, 2, 3]) await bus.publish(Placed, { id })
-  await until(() => log.length === 5 && errors.length === 1)
-  assert.deepEqual([...log].sort(), ['a1-#1', 'a2-#1', 'a3-#1', 'b1', 'b2'])
-  assert.equal(await dead('b'), 1)
-  await app.stop()
+  try {
+    assert.equal((await app.ready()).ok, true)
+    await assert.rejects(bus.publish(Placed, { id: 'x' as any }), /id must be an integer/)
+    for (const id of [1, 2, 3]) await bus.publish(Placed, { id })
+    await until(() => log.length === 5 && errors.length === 1)
+    assert.deepEqual([...log].sort(), ['a1-#1', 'a2-#1', 'a3-#1', 'b1', 'b2'])
+    // `onError` runs before the dead letter is stored.
+    await until(async () => (await dead('b')) > 0, 2000)
+    assert.equal(await dead('b'), 1)
+  } finally {
+    await app.stop()
+  }
 }

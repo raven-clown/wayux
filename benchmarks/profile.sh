@@ -11,9 +11,10 @@ case $rt in
   bun) run=(bun --preload "$stop" --cpu-prof --cpu-prof-dir="$out" --cpu-prof-name="bun-$f.cpuprofile" app.mjs);;
   *) echo "usage: profile.sh node|bun <framework>"; exit 1;;
 esac
-cd "$f"; NODE_ENV=production STOP_AFTER=20 taskset -c 0 "${run[@]}" >/dev/null 2>&1 & P=$!; cd ..; sleep 1
-taskset -c 1 wrk -t1 -c64 -d5s http://127.0.0.1:4000/ >/dev/null
-taskset -c 1 wrk -t1 -c64 -d5s 'http://127.0.0.1:4000/users/7?name=a' >/dev/null
-taskset -c 1 wrk -t1 -c64 -d5s -s post.lua http://127.0.0.1:4000/users >/dev/null
+cd "$f"; NODE_ENV=production STOP_AFTER=20 taskset -c "${APP_CORE:-0}" "${run[@]}" >/dev/null 2>&1 & P=$!; cd ..; sleep 1
+load=${LOAD_CORE:-1}
+taskset -c "$load" wrk -t1 -c64 -d5s http://127.0.0.1:4000/ >/dev/null
+taskset -c "$load" wrk -t1 -c64 -d5s 'http://127.0.0.1:4000/users/7?name=a' >/dev/null
+taskset -c "$load" wrk -t1 -c64 -d5s -s post.lua http://127.0.0.1:4000/users >/dev/null
 wait $P 2>/dev/null || true
 ls "$out"
