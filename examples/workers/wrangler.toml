@@ -1,6 +1,3 @@
-name = "wayux-cloudflare-workers-example"
+name = "wayux-workers-example"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
-
-
-
