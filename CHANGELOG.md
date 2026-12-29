@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.5
+
+Events on Kafka. Try it with `npm i wayux@next @platformatic/kafka`. Apps on beta.4 need no change, and all but `wayux/kafka` still runs on Node 20. To keep events in order, name their key: `event('order.paid', { id: t.string() }, { key: 'id' })`.
 
 ### Added
 
