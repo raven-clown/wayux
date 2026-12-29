@@ -7,7 +7,9 @@ Events on Kafka. Try it with `npm i wayux@next @platformatic/kafka`. Apps on bet
 ### Added
 
 - Events on Kafka: `npm i @platformatic/kafka`, then `import { kafkaBroker } from 'wayux/kafka'` and `createBus(kafkaBroker('localhost:9092'))`. It needs Node 22.22 or newer, or Bun. Events with the same `key` are handled one by one, in order, while events with other keys go on. An event that never ends stops its partition after 1,000 more, so put a time limit on calls to other systems. As with every broker, an event can arrive more than once. For now, more events than usual repeat when processes start or stop, and after a crash the others can wait up to a minute.
+  On Bun, it needs 1.3 or newer.
 - `kafkaBroker` does not create topics by itself. At startup it names all that are missing, with the commands that create them. Set `createTopics: true` for development.
+  Startup checks the topics that the app reads. One that it only publishes to is checked at the first `publish`.
 
 ## 0.2.0-beta.4
 

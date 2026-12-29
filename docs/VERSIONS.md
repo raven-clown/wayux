@@ -21,7 +21,7 @@ Every row is tested with the package as users install it: `npm run compat`.
 
 Last run: 20 December 2026. The Redis range comes from the commands we use. That run used Redis 7.0, and CI covers the others. The Kafka rows are from 29 December 2026.
 
-Some parts need newer versions, because their clients do: `wayux/kafka` needs Node 22.22, and `wayux/nats` will need Node 22. They check the version when they start and say what to upgrade. Contributors need Node 22.22 too.
+Some parts need newer versions, because their clients do: `wayux/kafka` needs Node 22.22 or Bun 1.3, and `wayux/nats` will need Node 22. They check the version when they start and say what to upgrade. Contributors need Node 22.22 too.
 
 ### How long we keep an old version
 

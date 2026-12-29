@@ -61,7 +61,7 @@ base <- schema <- http <- events <- app <- client <- runtime
 | `wayux/client` | the same, and browsers | nothing |
 | `wayux/node` | Node | nothing |
 | `wayux/redis` | Node, Bun, Deno | `ioredis` |
-| `wayux/kafka` (0.2) | Node 22.22, Bun | `@platformatic/kafka` |
+| `wayux/kafka` (0.2) | Node 22.22, Bun 1.3 | `@platformatic/kafka` |
 | `wayux/postgres` (0.3) | Node, Bun, Deno | `pg` |
 | `wayux/nats`, `wayux/rabbit` (0.4) | Node, others after N-1 | `@nats-io/transport-node` and `@nats-io/jetstream`, `rabbitmq-client` |
 | `wayux/ws`, `wayux/jwt` (0.4) | see [VERSIONS.md](VERSIONS.md) | `crossws`, nothing |
