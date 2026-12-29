@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 60
     services:
       redis: { image: "redis:8", ports: ["6379:6379"] }
-    env: { REDIS_URL: "redis://127.0.0.1:6379" }
+    env: { REDIS_URL: "redis://127.0.0.1:6379", KAFKA_SERVERS: "127.0.0.1:19092" }
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       file: ${{ steps.pack.outputs.file }}
@@ -43,6 +43,7 @@ jobs:
       - run: npm ci
       # Only what users install. Dev tools are watched by the Vulnerabilities workflow.
       - run: npm audit --omit=dev --audit-level=moderate
+      - run: docker compose -f compose.dev.yaml up -d --wait kafka
       - run: npm run verify
       - run: npm run compat
       - name: Pack

@@ -1,11 +1,11 @@
 # Contributing
 
-Thank you for helping. You need Node 22.18 or newer, Bun and Docker.
+Thank you for helping. You need Node 22.22 or newer, Bun and Docker.
 
 ```sh
 npm install
 docker compose -f compose.dev.yaml up -d --wait
-REDIS_URL=redis://127.0.0.1:6379 npm run verify
+REDIS_URL=redis://127.0.0.1:6379 KAFKA_SERVERS=127.0.0.1:19092 npm run verify
 ```
 
 On Windows, use WSL for the tests that kill processes.

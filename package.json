@@ -27,6 +27,10 @@
       "types": "./dist/brokers/redis.d.ts",
       "default": "./dist/brokers/redis.js"
     },
+    "./kafka": {
+      "types": "./dist/brokers/kafka/kafka.d.ts",
+      "default": "./dist/brokers/kafka/kafka.js"
+    },
     "./node": {
       "types": "./dist/runtime/node.d.ts",
       "default": "./dist/runtime/node.js"
@@ -59,14 +63,24 @@
     "microservices",
     "event-driven",
     "redis-streams",
+    "kafka",
     "kubernetes",
     "bun",
     "deno",
     "node",
     "cloudflare-workers"
   ],
+  "peerDependencies": {
+    "@platformatic/kafka": "^2.24.0"
+  },
+  "peerDependenciesMeta": {
+    "@platformatic/kafka": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@platformatic/kafka": "2.24.0",
     "@types/node": "26.6.12",
     "arktype": "3.0.11",
     "fast-check": "5.0.1",

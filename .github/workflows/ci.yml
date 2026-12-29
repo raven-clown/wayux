@@ -12,13 +12,17 @@ jobs:
       matrix:
         node: [22, 24, 26]
         redis: ["redis:8"]
+        kafka: ["apache/kafka:4.2.2"]
         include:
-          - { node: 26, redis: "redis:6.2" }
-          - { node: 26, redis: "redis:7" }
-          - { node: 26, redis: "valkey/valkey:9" }
+          - { node: 26, redis: "redis:6.2", kafka: "apache/kafka:3.8.0" }
+          - { node: 26, redis: "redis:7", kafka: "apache/kafka:4.2.2" }
+          - { node: 26, redis: "valkey/valkey:9", kafka: "apache/kafka:4.2.2" }
     services:
       redis: { image: "${{ matrix.redis }}", ports: ["6379:6379"] }
-    env: { REDIS_URL: "redis://127.0.0.1:6379" }
+    env:
+      REDIS_URL: "redis://127.0.0.1:6379"
+      KAFKA_SERVERS: "127.0.0.1:19092"
+      KAFKA_IMAGE: ${{ matrix.kafka }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -26,6 +30,7 @@ jobs:
         with: { node-version: "${{ matrix.node }}", cache: npm }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: npm ci
+      - run: docker compose -f compose.dev.yaml up -d --wait kafka
       - run: npm run verify
   # The one check the main branch rule asks for, so new matrix rows need no settings change.
   ci-ok:

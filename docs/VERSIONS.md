@@ -16,10 +16,12 @@ Every row is tested with the package as users install it: `npm run compat`.
 | ArkType | 2.0 | 3.0 | not tried |
 | ioredis | 5 | 6.2 | not tried |
 | Redis | 6.2 | 8 | older ones cannot find stuck events |
+| `@platformatic/kafka` | 2.24 | 2.24 | not tried |
+| Kafka | 3.8 | 4.2 | not tried |
 
-Last run: 20 December 2026. The Redis range comes from the commands we use. That run used Redis 7.0, and CI covers the others.
+Last run: 20 December 2026. The Redis range comes from the commands we use. That run used Redis 7.0, and CI covers the others. The Kafka rows are from 29 December 2026.
 
-Some parts need newer versions, because their clients do: `wayux/kafka` will need Node 22.22, and `wayux/nats` Node 22. They check the version when they start and say what to upgrade. Contributors need Node 22.18, and 22.22 once `wayux/kafka` is in the repository.
+Some parts need newer versions, because their clients do: `wayux/kafka` needs Node 22.22, and `wayux/nats` will need Node 22. They check the version when they start and say what to upgrade. Contributors need Node 22.22 too.
 
 ### How long we keep an old version
 

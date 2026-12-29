@@ -53,9 +53,9 @@ Take the first open task, finish it in one commit, tick it, and repeat. Skip a t
 ### M1: Kafka, v0.2, 25 January to 14 February ([details](plans/m1.md))
 - [x] M1-1 Try the Kafka client
 - [x] M1-2 New `Broker` interface
-- [ ] M1-3 Track finished offsets
-- [ ] M1-4 Queues by key
-- [ ] M1-5 `kafkaBroker`
+- [x] M1-3 Track finished offsets
+- [x] M1-4 Queues by key
+- [x] M1-5 `kafkaBroker`
 - [ ] M1-6 Rebalance and shutdown
 - [ ] M1-7 Kill the consumers
 - [ ] M1-8 Speed of events
@@ -107,3 +107,13 @@ Date, task, what a later task needs to know.
 7. List and create topics: yes. A second create of the same topic is an error.
 
 Also: give the producer `compatibilityPartitioner`. The default one does not pick partitions as the Java client does.
+
+**29 December 2026, M1-5.** `kafkaBroker` passes the contract on Kafka 3.8 and 4.2, on Node and Bun. What differs from the plan, and what M1-6 needs:
+
+1. One `consumer.fetch()` loop per Kafka node, not per partition. The client has one fetch session per node, so two loops on one node break each other. A partition without room is left out of the request.
+2. `compatibilityPartitioner` puts every event without a key in partition 0, so those get a random partition instead.
+3. The group is `<consumer>:<topic>`. With one group for all topics, each new consumer would interrupt the others.
+4. When Kafka refuses a request, partitions without the bad event may already have theirs. Sending one by one then repeats them.
+5. Every topic has its own queue for publishing. In a shared one, a deleted topic held up all others for 19 seconds.
+6. A partition that moves to another node is read by one loop at a time. With two, the second answer replaced events that had not run. `test/fetcher.test.ts` has a fake client for this.
+7. Left for M1-6: each new join starts all partitions again, a handler that never ends holds up `stop`, and errors while reading are tried again without telling anyone. After a `SIGKILL`, a new process waited 57 seconds to join, because the session of the client lasts 60. The others stood still for part of it, because their metadata waits behind the join on the same connection. A stop during such a wait takes 5 seconds.

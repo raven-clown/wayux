@@ -38,7 +38,7 @@ Nothing but Wayu. `dependencies` is empty and stays empty.
 
 | Tool | Version | Job | Why not something else |
 |---|---|---|---|
-| Node | 26 LTS, at least 22.18 | Runs source and tests | From 22.18 it runs TypeScript without a flag |
+| Node | 26 LTS, at least 22.22 | Runs source and tests | It runs TypeScript without a flag, and the Kafka client needs 22.22 |
 | Bun | 1.5 | Second runtime for the tests | Many users come from Elysia |
 | `node:test` | built in | Test runner | Vitest would add packages for features we do not use |
 | `tsc` | 7.1 | Type check and build | A bundler would hide the output from users who debug |
@@ -54,7 +54,7 @@ Nothing but Wayu. `dependencies` is empty and stays empty.
 | Service | Image | Also tested in CI |
 |---|---|---|
 | Redis | `redis:8` | `redis:6.2`, `redis:7`, `valkey:9` |
-| Kafka (0.2) | `apache/kafka`, newest that the client supports | the oldest that the client supports |
+| Kafka (0.2) | `apache/kafka:4.2.2` | `apache/kafka:3.8.0` |
 | PostgreSQL (0.3) | `postgres:19` | 15 and 17 |
 | NATS, RabbitMQ (0.4) | newest of `nats` and `rabbitmq` | the oldest that passes, found in N-1 |
 

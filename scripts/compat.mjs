@@ -15,6 +15,7 @@ const SUPPORTED = {
   valibot: ['1.0', 'latest'],
   arktype: ['2.0', '2.1', 'latest'],
   ioredis: ['5', 'latest'],
+  kafka: ['2.24', 'latest'],
 }
 const asked = process.argv.slice(2).map((arg) => arg.split('='))
 const matrix = asked.length
@@ -92,6 +93,7 @@ const CHECKS = {
   valibot: library('valibot', 'schemas.mjs'),
   arktype: library('arktype', 'schemas.mjs'),
   ioredis: library('ioredis', 'redis.mjs'),
+  kafka: library('@platformatic/kafka', 'kafka.mjs'),
 }
 
 let failed = 0

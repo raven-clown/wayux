@@ -17,7 +17,8 @@
     "paths": {
       "wayux": ["./src/index.ts"],
       "wayux/client": ["./src/client/client.ts"],
-      "wayux/redis": ["./src/brokers/redis.ts"]
+      "wayux/redis": ["./src/brokers/redis.ts"],
+      "wayux/kafka": ["./src/brokers/kafka/kafka.ts"]
     }
   },
   "include": ["src", "test", "examples"],

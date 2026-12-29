@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Events on Kafka: `npm i @platformatic/kafka`, then `import { kafkaBroker } from 'wayux/kafka'` and `createBus(kafkaBroker('localhost:9092'))`. It needs Node 22.22 or newer, or Bun. Events with the same `key` are handled one by one, in order, while events with other keys go on. An event that never ends stops its partition after 1,000 more, so put a time limit on calls to other systems. As with every broker, an event can arrive more than once. For now, more events than usual repeat when processes start or stop, and after a crash the others can wait up to a minute.
+- `kafkaBroker` does not create topics by itself. At startup it names all that are missing, with the commands that create them. Set `createTopics: true` for development.
+
 ## 0.2.0-beta.4
 
 To prepare for Kafka, brokers now get the id and key of each event. Try it with `npm i wayux@next`. Most apps need no change. Read "Upgrade" if you wrote a broker, call `broker.publish`, set an event `id`, or read events from other programs.

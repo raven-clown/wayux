@@ -8,14 +8,14 @@ The rules for changing the code. If you are new here, start with [CONTRIBUTING.m
 
 ```sh
 npm install
-docker compose -f compose.dev.yaml up -d --wait    # Redis, needed by the tests, and Kafka
+docker compose -f compose.dev.yaml up -d --wait    # Redis and Kafka, needed by the tests
 npm run verify                                     # the only check that decides if work is done
 npm run format                                     # fixes formatting
 npm run compat -- node=20 typescript=5.0           # tries other versions, see docs/VERSIONS.md
 node --test --test-name-pattern="cors" test/reply.test.ts
 ```
 
-`npm run verify` needs `REDIS_URL` and Bun. It must print `VERIFIED`. A skipped test counts as a failure. Deno is checked by `npm run compat` and CI, not by `verify`.
+`npm run verify` needs `REDIS_URL`, `KAFKA_SERVERS=127.0.0.1:19092` and Bun. It must print `VERIFIED`. A skipped test counts as a failure. Deno is checked by `npm run compat` and CI, not by `verify`.
 
 ## Where to look
 

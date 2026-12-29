@@ -1,6 +1,7 @@
 // Checked by `tsc`. Every @ts-expect-error fails the build if the mistake is ever allowed.
 
 import * as z from 'zod'
+import { kafkaBroker } from '../src/brokers/kafka/kafka.ts'
 import { createClient } from '../src/client/client.ts'
 import { bearer, createApp, event, group, middleware, redirect, route, t } from '../src/index.ts'
 
@@ -272,4 +273,15 @@ export async function client() {
   await api['GET /users/:id']({ params: { id: 'x' } })
   // @ts-expect-error wrong method
   await api['POST /feed']()
+}
+
+export function kafkaOptions() {
+  const login = { username: 'a', password: 'b' }
+  kafkaBroker('a:9092,b:9092', { tls: true, sasl: { mechanism: 'SCRAM-SHA-512', ...login } })
+  // @ts-expect-error a list of servers is one text, with commas
+  kafkaBroker(['a:9092'])
+  // @ts-expect-error unknown mechanism
+  kafkaBroker('a:9092', { sasl: { mechanism: 'MD5', ...login } })
+  // @ts-expect-error the password is required
+  kafkaBroker('a:9092', { sasl: { mechanism: 'PLAIN', username: 'a' } })
 }
