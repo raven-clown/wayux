@@ -70,7 +70,7 @@ Each release does one thing that a user can notice.
 | 0.2.0-beta.6 | Rebalance and shutdown | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed |
 | 0.2.0 | Speed of events, docs | Redis and Kafka are at most 20% behind their own client libraries, or the docs show the number and the reason |
 
-**Breaks:** people who wrote their own broker. `publish` gets a third argument. A middleware that returns `cookies` or `cookie` fails each request with a 500, and often no longer compiles, because the context now uses those names.
+**Breaks:** people who wrote their own broker. `publish` gets a third argument. Events from other programs need an `id`. A middleware that returns `cookies` or `cookie` fails each request with a 500, and often no longer compiles, because the context now uses those names.
 
 0.2 does three things: speed, ease of use and Kafka. Speed and ease of use come first, so they can be tried with `npm i wayux@next` before Kafka is done.
 

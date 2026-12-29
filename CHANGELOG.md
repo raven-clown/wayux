@@ -1,25 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-beta.4
+
+To prepare for Kafka, brokers now get the id and key of each event. Try it with `npm i wayux@next`. Most apps need no change. Read "Upgrade" if you wrote a broker, call `broker.publish`, set an event `id`, or read events from other programs.
 
 ### Added
 
-- An event can name the field that keeps it in order: `event('order.paid', { id: t.string() }, { key: 'id' })`. It has to be a field that always holds text or a number, and `publish` refuses empty text. The message carries it as `partitionkey`. Kafka will use it. Memory and Redis do not keep the order.
-- `bus.publish(event, data, { tx })` gives an open database transaction to the broker, for a broker that saves the event in it. The brokers for memory and Redis throw, because they send at once.
-- A broker can have a `start(topics)`. The app calls it before it subscribes, with every topic it reads and their dead letters.
-- `onError` also hears when a dead letter cannot be stored, and why.
+- An event can name the field that keeps it in order: `event('order.paid', { id: t.string() }, { key: 'id' })`. The field must always hold text or a number, and `publish` refuses empty text. The message carries the value as `partitionkey`. It is for Kafka, which comes in a later beta. Memory and Redis do not keep the order.
+- `bus.publish(event, data, { tx })` gives an open database transaction to a broker that can save the event in it. The memory and Redis brokers throw, because they send at once.
+- A broker can have a `start(topics)`. The app calls it before it subscribes, with every topic it reads and their dead letter topics.
+- `onError` also gets the reason when the broker cannot store a dead letter.
 
 ### Upgrade
 
-- If you wrote your own broker: `publish` gets a third argument with the `id` and `key` of the event, and `tx` if there is one. Old: `publish(topic, message)`. New: `publish(topic, message, options)`. TypeScript does not report the old form, so look for it yourself. A broker that cannot use `tx` has to throw. One that calls another broker has to pass the argument on.
-- If you call `broker.publish` yourself, such as to send a dead letter again, TypeScript now asks for the id. Old: `broker.publish(topic, message)`. New: `broker.publish(topic, message, { id: JSON.parse(message).id })`.
-- An event from another program that has no `id` goes to the dead letters. Before, the handler got it without an id, and could not tell a repeat from a new event. New: send an `id`, as CloudEvents asks for. An `id` that is a number now arrives as text.
-- `bus.publish` refuses an empty `id`.
+- If you wrote a broker, `publish` now gets a third argument: the event `id`, and `key` and `tx` if set. Old: `publish(topic, message)`. New: `publish(topic, message, options)`. TypeScript does not report the old form, so look for it yourself. If your broker cannot use `tx`, it must throw. If it calls another broker, it must pass `options` on.
+- If your broker already has a method called `start`, the app now calls it too. Old: `await broker.start()` before `await app.start()`. New: only `await app.start()`, or give your method another name.
+- If you call `broker.publish`, such as to send a dead letter again, TypeScript now asks for the id. Old: `broker.publish(topic, message)`. New: `broker.publish(topic, message, { id: JSON.parse(message).id })`. If the message has a `partitionkey`, also pass it as `key`.
+- An event from another program without a usable `id` now goes to the dead letters. An `id` is text that is not empty, or a whole number up to 9007199254740991. Send larger numbers as text, because JSON rounds them. Before, the handler got it, and could not tell a repeat from a new event. Old: `{ "data": { "order": "42" } }`. New: `{ "id": "a1", "data": { "order": "42" } }`, with a different `id` for each event. To send such a dead letter again, first add an `id` to the message.
+- `info.id` is always text. Before, it was a number when another program sent a number. Old: `if (info.id === 42)`. New: `if (info.id === '42')`.
+- `bus.publish` refuses an empty `id`. Old: `{ id: order.ref ?? '' }`. New: `{ id: order.ref || crypto.randomUUID() }`.
 
 ### Fixed
 
-- When a broker that wraps `memoryBroker()` cannot store a dead letter, its event is no longer lost. It comes back after a short wait, as on Redis.
-- An event that is not readable gets its own id for `onError`. Before, each one had the id `unknown`.
+- A broker that wraps `memoryBroker()` no longer loses an event when it cannot store the dead letter. While the app runs, the event comes back after a wait, as on Redis.
+- An event that Wayu cannot read gets its own id for `onError`. Before, each one had the id `unknown`.
 
 ## 0.2.0-beta.3
 
