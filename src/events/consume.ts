@@ -26,7 +26,8 @@ export function consume(
       await broker.publish(deadTopic(event.name, consumer), message, options)
     } catch (cause) {
       const problem = `The dead letter of "${event.name}" cannot be stored, so the event comes back`
-      observer.onError(new Error(`${problem}: ${(cause as Error)?.message}`, { cause }), info)
+      const reason = cause instanceof Error ? cause.message : cause
+      observer.onError(new Error(`${problem}: ${reason}`, { cause }), info)
       throw cause
     }
     observer.onResult(event.name, consumer, 'dead')

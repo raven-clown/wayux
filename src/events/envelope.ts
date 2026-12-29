@@ -82,13 +82,17 @@ export function open(type: EventType, message: string): Opened {
   let options = toOptions(info.id, undefined)
   try {
     const { time, traceparent, data, ...envelope } = JSON.parse(message) as Envelope
-    const id = toText(envelope.id)
+    const id = readId(envelope.id)
     info = { ...info, id: id ?? info.id, time, traceparent: nextSpan(traceparent) }
     options = toOptions(info.id, toText(envelope.partitionkey))
     // A new id on every delivery would let handlers repeat work that is done.
-    if (!id) throw new TypeError(`Event "${type.name}" arrived without an "id"`)
+    if (!id) throw new TypeError(`Event "${type.name}" arrived without a usable "id"`)
     return { info, options, data: checkEvent(type, data) }
   } catch (error) {
     return { info, options, error }
   }
 }
+
+/** JSON rounds large numbers, so two events could get the same id. */
+const readId = (id: unknown) =>
+  typeof id === 'number' && !Number.isSafeInteger(id) ? undefined : toText(id)

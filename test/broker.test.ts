@@ -93,7 +93,10 @@ test('a dead letter keeps the id and the key, and an unreadable message gets a n
 
     // Without an id, nobody can skip work that is already done.
     const noId = JSON.stringify({ data: { order: 'o3' } })
-    for (const message of ['not json', 'null', '{}', noId, '{"id":"","partitionkey":{}}']) {
+    // JSON rounds it, so two events would share one id.
+    const tooLarge = '{"id":7220000000000000001,"data":{"order":"o4"}}'
+    const noKey = '{"id":"","partitionkey":{}}'
+    for (const message of ['not json', 'null', '{}', noId, tooLarge, noKey]) {
       const before = deadLetters().length
       await broker.publish('paid', message, { id: 'x' })
       await until(() => deadLetters().length === before + 1)
@@ -101,7 +104,7 @@ test('a dead letter keeps the id and the key, and an unreadable message gets a n
       assert.match(id, /^[0-9a-f-]{36}$/, message)
       assert.deepEqual(rest, {}, message)
     }
-    assert.equal(new Set(deadLetters().map((x) => x.id)).size, 7)
+    assert.equal(new Set(deadLetters().map((x) => x.id)).size, 8)
     assert.equal(runs, 1, 'only the first event is good enough for the handler')
   } finally {
     await app.stop()
@@ -149,6 +152,30 @@ test('an id from another program stays the same on every delivery, also a number
     'Error: The dead letter of "paid" cannot be stored, so the event comes back: full',
     'Error: no',
   ])
+})
+
+test('the reason of a refused dead letter is reported, also when it is not an Error', async () => {
+  const { broker } = recording()
+  const Paid = event('paid', { order: t.string() })
+  const errors: string[] = []
+  const app = createApp({
+    bus: createBus({
+      ...broker,
+      publish: (topic, ...rest) =>
+        topic.includes('.dead.') ? Promise.reject('full') : broker.publish(topic, ...rest),
+    }),
+    onError: (error) => errors.push(`${error}`),
+    modules: [
+      defineModule('a', {
+        consumers: [on(Paid, { retries: 0 }, () => Promise.reject(new Error('no')))],
+      }),
+    ],
+  })
+  await app.start()
+  await broker.publish('paid', '{"id":"e1","data":{"order":"o1"}}', { id: 'e1' })
+  await until(() => errors.length === 2)
+  await app.stop()
+  assert.match(errors[1]!, /comes back: full$/)
 })
 
 test('an event is not sent with an empty id', async () => {
