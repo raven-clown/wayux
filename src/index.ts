@@ -1,9 +1,16 @@
 export { type App, type AppOptions, createApp, type RequestInfo } from './app/app.ts'
 export { defineModule, type Module, select } from './app/module.ts'
 export { connect } from './client/connect.ts'
-export type { Broker } from './events/broker.ts'
+export type { Broker, BrokerMessage } from './events/broker.ts'
 export { type Bus, createBus } from './events/bus.ts'
-export { type Consumer, type EventInfo, type EventType, event, on } from './events/event.ts'
+export {
+  type Consumer,
+  type EventInfo,
+  type EventOptions,
+  type EventType,
+  event,
+  on,
+} from './events/event.ts'
 export { memoryBroker } from './events/memory.ts'
 export { bearer } from './http/bearer.ts'
 export type { Context, Reply, Source } from './http/context.ts'

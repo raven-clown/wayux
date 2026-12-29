@@ -9,6 +9,8 @@ export interface PublishOptions {
   id?: string
   /** The request or event that caused this one. Passes the trace on. */
   from?: { readonly traceparent: string }
+  /** An open database transaction, for a broker that saves the event in it. Others throw. */
+  tx?: unknown
 }
 
 export interface Bus {
@@ -27,9 +29,9 @@ export interface Bus {
 export function createBus(broker: Broker, { source = 'app' }: { source?: string } = {}): Bus {
   return {
     broker,
-    async publish(type, data, { id = crypto.randomUUID(), from } = {}) {
-      const message = seal(type, data, { id, source, parent: from?.traceparent })
-      await broker.publish(type.name, message)
+    async publish(type, data, { id = crypto.randomUUID(), from, tx } = {}) {
+      const { message, options } = seal(type, data, { id, source, parent: from?.traceparent })
+      await broker.publish(type.name, message, tx === undefined ? options : { ...options, tx })
       return id
     },
     async _listen(group, consumers, observer) {

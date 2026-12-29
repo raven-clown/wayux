@@ -41,7 +41,7 @@ const mine = group('/mine', [byToken], (r) => [
   ),
 ])
 export const provide = <T extends object>(value: T) => middleware(() => value)
-const Paid = event('paid', { id: t.string() })
+const Paid = event('paid', { id: t.string() }, { key: 'id' })
 const billing = defineModule('billing', {
   routes: [getUser, upload, mine],
   consumers: [on(Paid, (e) => e.id.length)],

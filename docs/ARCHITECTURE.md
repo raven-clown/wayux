@@ -87,6 +87,7 @@ Use these names in code, docs and messages.
 ## Promises that tests protect
 
 - An event is done only after its handler finished. It may run twice, so handlers use `info.id`.
+- An event whose dead letter cannot be stored comes back after a wait.
 - Headers from middleware, such as CORS, are also on error replies.
 - `start` runs modules in order, `stop` runs them in reverse, and consumers stop first.
 - The type cost of 1,000 routes grows in a straight line.

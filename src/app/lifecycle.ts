@@ -1,6 +1,6 @@
 import type { Stop } from '../events/broker.ts'
 import type { Bus } from '../events/bus.ts'
-import type { Observer } from '../events/consume.ts'
+import { type Observer, topicsOf } from '../events/consume.ts'
 import type { Module } from './module.ts'
 
 export interface Readiness {
@@ -40,6 +40,8 @@ export function createLifecycle(
         started.push(m)
         await m.start?.()
       }
+      const topics = modules.flatMap((m) => (m.consumers ?? []).flatMap((x) => topicsOf(m.name, x)))
+      await bus?.broker.start?.([...new Set(topics)])
       for (const { name, consumers: list } of modules) {
         if (bus && list?.length) consumers.push(await bus._listen(name, list, observer))
       }

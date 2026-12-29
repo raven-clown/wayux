@@ -32,7 +32,7 @@ curl localhost:3000/docs          # the OpenAPI page
 ## Split it into two services
 
 ```sh
-docker compose -f ../../compose.dev.yaml up -d --wait     # Redis
+docker compose -f ../../compose.dev.yaml up -d --wait redis
 REDIS_URL=redis://127.0.0.1:6379 MODULES=billing PORT=3001 ADMIN_PORT=9091 node main.ts
 REDIS_URL=redis://127.0.0.1:6379 MODULES=orders BILLING_URL=http://127.0.0.1:3001 node main.ts
 ```

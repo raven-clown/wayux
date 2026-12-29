@@ -14,7 +14,8 @@ test('events on Redis: same behaviour', { skip: !url }, async (t) => {
   t.after(() => redis.disconnect())
   await redis.flushall()
   await contract(
-    () => redisBroker(new Redis(url!)),
+    // An event comes back after the takeover time, and the test does not wait 30 seconds.
+    () => redisBroker(new Redis(url!), { takeover: 300 }),
     (g) => redis.xlen(`events:placed.dead.${g}`),
   )
   assert.equal((await redis.xpending('events:placed', 'b'))[0], 0)

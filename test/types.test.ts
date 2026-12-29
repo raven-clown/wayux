@@ -2,7 +2,7 @@
 
 import * as z from 'zod'
 import { createClient } from '../src/client/client.ts'
-import { bearer, createApp, group, middleware, redirect, route, t } from '../src/index.ts'
+import { bearer, createApp, event, group, middleware, redirect, route, t } from '../src/index.ts'
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
@@ -201,6 +201,38 @@ export async function groups() {
 const item = route.get('/items/:id', { params: { id: t.int() } }, (c) => c.params.id)
 const list = route.get('/items', () => [1])
 const tenant = group('/t/:tenant', [item, group('/in/:area', [list])])
+const Line = { order: t.string(), n: t.int(), shop: t.optional(t.string(), 'main') }
+event('keyed', Line, { key: 'order' })
+event('keyed', Line, { key: 'n' })
+event('keyed', Line, { key: 'shop' })
+event('keyed', Line, {})
+event('keyed', t.object(Line), { key: 'order' })
+event('keyed', z.object({ id: z.uuid(), kind: z.enum(['a', 'b']) }), { key: 'kind' })
+event('keyed', z.looseObject({ id: z.string() }), { key: 'id' })
+event('keyed', z.union([z.object({ id: z.string() }), z.object({ id: z.int(), a: z.string() })]), {
+  key: 'id',
+})
+// @ts-expect-error not a field
+event('keyed', Line, { key: 'nope' })
+// @ts-expect-error may be missing after the check
+event('keyed', { id: t.optional(t.string()) }, { key: 'id' })
+// @ts-expect-error may be null
+event('keyed', z.object({ id: z.string().nullable() }), { key: 'id' })
+// @ts-expect-error may hold anything
+event('keyed', z.object({ id: z.any() }), { key: 'id' })
+// @ts-expect-error holds an object
+event('keyed', { user: User }, { key: 'user' })
+// @ts-expect-error not text or a number
+event('keyed', { paid: t.boolean() }, { key: 'paid' })
+// @ts-expect-error only one of the two kinds has it
+event('keyed', z.union([z.object({ a: z.string() }), z.object({ b: z.string() })]), { key: 'a' })
+// @ts-expect-error a record may not have this field
+event('keyed', z.record(z.string(), z.string()), { key: 'id' })
+// @ts-expect-error a list has no fields
+event('keyed', z.array(z.string()), { key: 'length' })
+// @ts-expect-error text has no fields
+event('keyed', t.string(), { key: 'length' })
+
 const app = createApp({ routes: [getUser, group('/v1', [create, plain]), feed, tenant] })
 const api = createClient<typeof app>('http://x')
 

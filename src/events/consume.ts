@@ -1,6 +1,6 @@
 import type { Broker, Stop } from './broker.ts'
-import { open } from './envelope.ts'
-import type { Consumer, EventInfo } from './event.ts'
+import { type Opened, open } from './envelope.ts'
+import type { Consumer, ConsumerOptions, EventInfo } from './event.ts'
 
 export interface Observer {
   onError(error: unknown, info: EventInfo): void
@@ -17,12 +17,18 @@ export function consume(
   observer: Observer,
   closing: AbortSignal,
 ): Promise<Stop> {
-  const { name, retries = 5, backoff = 200, concurrency = 10 } = options
-  const consumer = name ? `${group}.${name}` : group
+  const { retries = 5, backoff = 200, concurrency = 10 } = options
+  const consumer = consumerName(group, options)
 
-  const bury = async (message: string, info: EventInfo, error: unknown) => {
+  const bury = async (message: string, { info, options }: Opened, error: unknown) => {
     observer.onError(error, info)
-    await broker.publish(`${event.name}.dead.${consumer}`, message)
+    try {
+      await broker.publish(deadTopic(event.name, consumer), message, options)
+    } catch (cause) {
+      const problem = `The dead letter of "${event.name}" cannot be stored, so the event comes back`
+      observer.onError(new Error(`${problem}: ${(cause as Error)?.message}`, { cause }), info)
+      throw cause
+    }
     observer.onResult(event.name, consumer, 'dead')
   }
 
@@ -33,14 +39,15 @@ export function consume(
     if (closing.aborted) throw error
   }
 
-  const work = async (message: string, info: EventInfo, first: unknown) => {
-    let data = first
+  const work = async (message: string, first: Opened) => {
+    let { data } = first
     for (let attempt = 1; ; attempt++) {
+      const info = { ...first.info, attempt }
       try {
-        await handler(data, { ...info, attempt })
+        await handler(data, info)
         return observer.onResult(event.name, consumer, 'ok')
       } catch (error) {
-        if (attempt > retries) return bury(message, { ...info, attempt }, error)
+        if (attempt > retries) return bury(message, { ...first, info }, error)
         await pause(attempt, error)
       }
       // The last try may have changed its data. A check that fails only now does not count.
@@ -50,17 +57,27 @@ export function consume(
   }
 
   return broker.subscribe(event.name, consumer, concurrency, async (message, deliveries) => {
-    const { info, data, error } = open(event, message)
+    const opened = open(event, message)
     // Trying again cannot fix a message that is not valid.
-    if (error) return bury(message, info, error)
+    if (opened.error) return bury(message, opened, opened.error)
     // A message that never finishes is most likely killing the process.
     if (deliveries > retries + 1) {
       const reason = `Event "${event.name}" was delivered ${deliveries} times and never finished`
-      return bury(message, info, new Error(reason))
+      return bury(message, opened, new Error(reason))
     }
-    return work(message, info, data)
+    return work(message, opened)
   })
 }
+
+/** What a consumer reads, and where it buries what fails. */
+export const topicsOf = (group: string, { event, options }: Consumer): string[] => [
+  event.name,
+  deadTopic(event.name, consumerName(group, options)),
+]
+
+const consumerName = (group: string, { name }: ConsumerOptions) =>
+  name ? `${group}.${name}` : group
+const deadTopic = (topic: string, consumer: string) => `${topic}.dead.${consumer}`
 
 /** Doubles each time. The random part keeps processes from retrying together. */
 const backoffFor = (attempt: number, base: number) =>

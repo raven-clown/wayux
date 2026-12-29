@@ -8,7 +8,7 @@ The rules for changing the code. If you are new here, start with [CONTRIBUTING.m
 
 ```sh
 npm install
-docker compose -f compose.dev.yaml up -d --wait    # Redis, needed by the tests
+docker compose -f compose.dev.yaml up -d --wait    # Redis, needed by the tests, and Kafka
 npm run verify                                     # the only check that decides if work is done
 npm run format                                     # fixes formatting
 npm run compat -- node=20 typescript=5.0           # tries other versions, see docs/VERSIONS.md

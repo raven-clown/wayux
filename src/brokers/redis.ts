@@ -1,5 +1,5 @@
 import { sleep } from '../base/promise.ts'
-import type { Broker, MessageHandler, Stop } from '../events/broker.ts'
+import { type Broker, type MessageHandler, refuseTransaction, type Stop } from '../events/broker.ts'
 
 /** The part of an `ioredis` client this needs. */
 export interface RedisLike {
@@ -21,12 +21,16 @@ const PING_TIMEOUT = 1_000
 const MAX_BLOCK = 1_000
 const RECONNECT_DELAY = 500
 
-/** Durable events on Redis Streams, Redis 6.2 or newer: `redisBroker(new Redis(url))`. */
+/**
+ * Durable events on Redis Streams, Redis 6.2 or newer: `redisBroker(new Redis(url))`.
+ * Does not keep events with the same key in order.
+ */
 export function redisBroker(redis: RedisLike, options: RedisBrokerOptions = {}): Broker {
   const { prefix = 'events:', maxLength = 1_000_000, takeover = 30_000 } = options
   const readers = new Set<RedisLike>()
   return {
-    async publish(topic, message) {
+    async publish(topic, message, options) {
+      refuseTransaction('redisBroker', options)
       await redis.call('XADD', prefix + topic, 'MAXLEN', '~', maxLength, '*', 'm', message)
     },
     async subscribe(topic, group, concurrency, handle) {

@@ -51,8 +51,8 @@ Take the first open task, finish it in one commit, tick it, and repeat. Skip a t
 - [x] D-6 Small things
 
 ### M1: Kafka, v0.2, 25 January to 14 February ([details](plans/m1.md))
-- [ ] M1-1 Try the Kafka client
-- [ ] M1-2 New `Broker` interface
+- [x] M1-1 Try the Kafka client
+- [x] M1-2 New `Broker` interface
 - [ ] M1-3 Track finished offsets
 - [ ] M1-4 Queues by key
 - [ ] M1-5 `kafkaBroker`
@@ -95,3 +95,15 @@ Versions and betas are in [docs/VERSIONS.md](docs/VERSIONS.md).
 ## Notes
 
 Date, task, what a later task needs to know.
+
+**29 December 2026, M1-1.** Real runs of `@platformatic/kafka` 2.24 with Kafka 4.2.2, on Node 22.24 and Bun 1.5. Both gave the same answers:
+
+1. One offset per partition without auto commit: yes, with `autocommit: false` and `consumer.commit()`.
+2. Hear about a rebalance and wait: yes. The promise of `protocolsMetadata` holds back the new join, and a commit still works during it.
+3. Stop reading while the workers are busy: yes. Without a reader, the client sends no more requests.
+4. Stop one partition only: not with a stream, where one stuck partition stopped the others. Yes with `joinGroup()` and one `consumer.fetch()` loop per partition.
+5. Bun: yes.
+6. One request for messages of different topics: yes. But 100 `send` calls at once are 100 requests, so we collect them ourselves. One message that is too large fails the whole call.
+7. List and create topics: yes. A second create of the same topic is an error.
+
+Also: give the producer `compatibilityPartitioner`. The default one does not pick partitions as the Java client does.
