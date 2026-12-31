@@ -180,3 +180,16 @@ test('docs paths must be fixed local URL paths', () => {
     )
   }
 })
+
+test('docs paths with replacement characters retain their relative document URL', async () => {
+  const app = createApp({ docs: { title: 'Orders', version: '1', path: '/api/$&' } })
+  const page = await http(app, '/api/$&')
+  assert.equal(page.status, 200)
+  const dataUrl = /data-url="([^"]+)"/.exec(await page.text())?.[1]
+  assert.equal(dataUrl, '$&amp;/openapi.json')
+  assert.equal(
+    new URL(dataUrl!.replaceAll('&amp;', '&'), 'http://example.test/proxy/api/$&').pathname,
+    '/proxy/api/$&/openapi.json',
+  )
+  assert.equal((await http(app, '/api/$&/openapi.json')).status, 200)
+})
