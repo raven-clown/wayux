@@ -185,7 +185,7 @@ export function docRoutes(routes: readonly AnyRoute[], info: DocsOptions): AnyRo
       ? 'openapi.json'
       : `${base.slice(base.lastIndexOf('/') + 1)}/openapi.json`
   const attribute = relative.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
-  const html = DOCS_PAGE.replace('__DOCUMENT_URL__', attribute)
+  const html = DOCS_PAGE.replace('__DOCUMENT_URL__', () => attribute)
   let json: string | undefined
   const headers = {
     'content-type': 'text/html;charset=utf-8',
