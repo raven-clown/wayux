@@ -75,9 +75,13 @@ export function createLifecycle(
   return { start, stop, ready }
 }
 
-/** Not ready `ms` after the check began. Until it ends, all probes share that answer. */
+/**
+ * Not ready `ms` after the check began. Until it ends, all probes share that answer. One that
+ * hangs for 10 times as long is given up, so a dead connection cannot keep the app out for good.
+ */
 function createCheck(check: () => unknown, ms = READY_TIMEOUT) {
   let answer: Promise<boolean> | undefined
+  let start = 0
   const run = async () => {
     try {
       return (await check()) !== false
@@ -86,14 +90,16 @@ function createCheck(check: () => unknown, ms = READY_TIMEOUT) {
     }
   }
   return () => {
-    if (answer) return answer
+    if (answer && performance.now() - start < 10 * ms) return answer
+    start = performance.now()
     let isReady = false
     const work = run().then((result) => {
       isReady = result
-      answer = undefined
+      if (answer === own) answer = undefined
     })
-    answer = waitAtMost(ms, work).then(() => isReady)
-    return answer
+    const own: Promise<boolean> = waitAtMost(ms, work).then(() => isReady)
+    answer = own
+    return own
   }
 }
 
