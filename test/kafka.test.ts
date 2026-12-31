@@ -440,6 +440,35 @@ test('Kafka: a stop does not wait for the events that have not started', { skip 
   assert.equal(await committed('g', 'work'), BigInt(done))
 })
 
+test('Kafka: a process that lost its place in the group goes on, and repeats nothing', {
+  skip,
+}, async (t) => {
+  const { make, prefix, admin, committed } = setUp(t)
+  const broker = make()
+  await broker.start!(['work'])
+  const seen: string[] = []
+  const stop = await broker.subscribe('work', 'g', 10, async (message) => {
+    await new Promise((r) => setTimeout(r, 5))
+    seen.push(message)
+  })
+  const send = (n: number) => broker.publish('work', `${n}`, { id: `${n}`, key: `${n % 50}` })
+  let sent = 0
+  const sendFor = async (ms: number) => {
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 50)))
+      await Promise.all(messages(20).map(() => send(sent++)))
+  }
+  await sendFor(500)
+  const groupId = `g:${prefix}work`
+  const [group] = (await admin.describeGroups({ groups: [groupId] })).values()
+  const members = [...group!.members.keys()].map((memberId) => ({ memberId }))
+  await admin.removeMembersFromConsumerGroup({ groupId, members })
+  await sendFor(3_000)
+  await until(() => new Set(seen).size === sent, 4_000)
+  await until(async () => (await committed('g', 'work')) === BigInt(sent))
+  assert.equal(seen.length, sent, 'some events ran twice')
+  await stop()
+})
+
 test('Kafka: goes on with its work while another process holds up the group', {
   skip,
 }, async (t) => {

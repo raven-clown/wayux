@@ -148,3 +148,21 @@ test('Redis: an XACK that fails is tried again, and the event does not run twice
   assert.equal(seen, 1)
   await stop()
 })
+
+test('Redis: a stop ends also when every XACK fails', { skip: !url }, async (t) => {
+  const redis = new Redis(url!)
+  await redis.flushall()
+  const client = withAck(redis, () => Promise.reject(new Error('not allowed')))
+  const broker = redisBroker(client)
+  t.after(() => broker.close())
+  const send = (n: number) => broker.publish('work', `${n}`, { id: `${n}` })
+  await Promise.all(Array.from({ length: 1_500 }, (_, n) => send(n)))
+  let seen = 0
+  const stop = await broker.subscribe('work', 'g', 10, async () => {
+    seen++
+  })
+  await until(() => seen >= 1_000)
+  const start = Date.now()
+  await Promise.race([stop(), new Promise((r) => setTimeout(r, 4_000))])
+  assert.ok(Date.now() - start < 3_000, 'the stop did not end')
+})

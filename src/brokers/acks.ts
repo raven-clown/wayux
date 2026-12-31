@@ -6,8 +6,8 @@ export interface Acks {
   readonly waiting: ReadonlySet<string>
   /** Resolves when nothing waits any more. */
   settle(): Promise<void>
-  /** Sends what is left, and gives up when that fails. */
-  stop(): Promise<void>
+  /** From now on nothing is tried twice, so `settle` always ends. */
+  giveUp(): void
 }
 
 const RETRY_DELAY = 500
@@ -41,9 +41,8 @@ export function createAcks(send: (ids: readonly string[]) => Promise<unknown>): 
     async settle() {
       await sending
     },
-    async stop() {
+    giveUp() {
       isOpen = false
-      await sending
     },
   }
 }

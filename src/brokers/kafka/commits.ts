@@ -10,6 +10,8 @@ export interface Commits {
    * Tries only once, because another process waits for it.
    */
   finish(partition: number): Promise<void>
+  /** Hands back what is left of a partition, and does not store it. */
+  take(partition: number): bigint | undefined
   /** Stores what is left, and gives up when Kafka does not answer. */
   stop(): Promise<void>
 }
@@ -53,6 +55,12 @@ export function createCommits(
     }
   }
 
+  const take = (partition: number) => {
+    const offset = latest.get(partition)
+    latest.delete(partition)
+    return offset
+  }
+
   return {
     add(partition, offset) {
       latest.set(partition, offset)
@@ -67,11 +75,10 @@ export function createCommits(
       goOn()
     },
     async finish(partition) {
-      const offset = latest.get(partition)
-      if (offset === undefined) return
-      latest.delete(partition)
-      await store([[partition, offset]]).catch(() => {})
+      const offset = take(partition)
+      if (offset !== undefined) await store([[partition, offset]]).catch(() => {})
     },
+    take,
     async stop() {
       isOpen = false
       await storing

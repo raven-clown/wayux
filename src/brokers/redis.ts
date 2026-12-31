@@ -140,9 +140,11 @@ async function readStream(
 
   return async () => {
     isOpen = false
+    // First, because the loop may wait for them.
+    acks.giveUp()
     await loopDone
     await Promise.all(running.values())
-    await acks.stop()
+    await acks.settle()
     clearInterval(heartbeat)
   }
 }

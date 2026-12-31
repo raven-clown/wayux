@@ -60,6 +60,7 @@ Name the field that keeps events in order with `key`. Events with the same value
 
 - **A new process, or one that stops:** only the partitions that move stop for a moment, about a second. The process that has them first finishes what is running, for 15 seconds at most. Work that takes longer may run twice.
 - **A process that crashed:** the others take over its partitions after 30 seconds. What it had finished shortly before may run twice.
+- **A process that cannot reach Kafka for 30 seconds:** the others take over, as after a crash. What it finished during that time may run twice.
 - **An event that never ends:** its partition stops after 1,000 more events. Put a time limit on calls to other systems.
 - **An event that kills the process:** Kafka does not count tries, so the event comes back after each restart. Watch for restarts, and fix the handler.
 
@@ -67,6 +68,7 @@ Name the field that keeps events in order with `key`. Events with the same value
 
 ```ts
 import { Redis } from 'ioredis'
+import { createBus } from 'wayux'
 import { redisBroker } from 'wayux/redis'
 
 const bus = createBus(redisBroker(new Redis('redis://localhost:6379')))

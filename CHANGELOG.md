@@ -11,7 +11,7 @@ Events on Kafka, less work per request, and helpers for what most APIs need: rep
 
 ### Changed
 
-- Events on Redis are faster. One process handles twice as many quick events per second, and publishes 27% more. Events that are done share one `XACK`, and the next ones do not wait for it.
+- Events on Redis are faster. One process handles about twice as many quick events per second, and publishing is a little faster too. Events that are done share one `XACK`, and the next ones do not wait for it.
 
 ### Upgrade
 
