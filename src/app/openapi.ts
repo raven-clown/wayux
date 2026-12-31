@@ -12,6 +12,12 @@ export interface OpenApiInfo {
   servers?: { url: string }[]
 }
 
+/** Configuration for the reference page and its OpenAPI document. */
+export interface DocsOptions extends OpenApiInfo {
+  /** Reference page path. Defaults to `/docs`. */
+  path?: string
+}
+
 const text = { type: 'string' }
 const PROBLEM: JsonSchema = {
   type: 'object',
@@ -43,7 +49,7 @@ export function openapi(
   routes: readonly AnyRoute[],
   info: OpenApiInfo = { title: 'API', version: '0.0.0' },
 ): Record<string, unknown> {
-  const { servers, ...about } = info
+  const { title, version, description, servers } = info
   // A Map, so a path such as /__proto__ cannot reach Object.prototype.
   const paths = new Map<string, Map<string, unknown>>()
   for (const route of routes) {
@@ -54,7 +60,7 @@ export function openapi(
   }
   return {
     openapi: '3.1.0',
-    info: about,
+    info: { title, version, ...(description !== undefined && { description }) },
     ...(servers && { servers }),
     paths: Object.fromEntries([...paths].map(([path, ops]) => [path, Object.fromEntries(ops)])),
     components: { schemas: { Problem: PROBLEM } },
@@ -151,24 +157,44 @@ const DOCS_PAGE = `<!doctype html>
     <title>API reference</title>
   </head>
   <body>
-    <script id="api-reference" data-url="/openapi.json"></script>
+    <script id="api-reference" data-url="__DOCUMENT_URL__"></script>
     <script src="${REFERENCE_SCRIPT}" integrity="${REFERENCE_HASH}" crossorigin="anonymous"></script>
   </body>
 </html>`
 
 /** Serves the document and a page to read it. */
-export function docRoutes(routes: readonly AnyRoute[], info: OpenApiInfo): AnyRoute[] {
+export function docRoutes(routes: readonly AnyRoute[], info: DocsOptions): AnyRoute[] {
+  const page = info.path ?? '/docs'
+  if (
+    !page.startsWith('/') ||
+    page.includes('//') ||
+    Array.from(page).some((char) => char.charCodeAt(0) < 32) ||
+    /[\s?#\\:*<>"]/.test(page) ||
+    page.split('/').some((part) => part === '.' || part === '..') ||
+    /%(?![\da-f]{2})/i.test(page)
+  ) {
+    throw new Error('docs.path must be an absolute, fixed URL path')
+  }
+  const base = page.replace(/\/$/, '')
+  const documentPath = info.path === undefined ? '/openapi.json' : `${base}/openapi.json`
+  // Resolve against the browser's URL so a reverse proxy's prefix is retained.
+  const relative =
+    info.path === undefined || page.endsWith('/')
+      ? 'openapi.json'
+      : `${base.slice(base.lastIndexOf('/') + 1)}/openapi.json`
+  const attribute = relative.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+  const html = DOCS_PAGE.replace('__DOCUMENT_URL__', attribute)
   let json: string | undefined
   const headers = {
     'content-type': 'text/html;charset=utf-8',
     'content-security-policy': toDocsPolicy(info.servers ?? []),
   }
   return [
-    route.get('/openapi.json', () => {
+    route.get(documentPath, () => {
       json ??= JSON.stringify(openapi(routes, info))
       return new Response(json, { headers: { 'content-type': 'application/json' } })
     }),
-    route.get('/docs', () => new Response(DOCS_PAGE, { headers })),
+    route.get(page, () => new Response(html, { headers })),
   ]
 }
 
