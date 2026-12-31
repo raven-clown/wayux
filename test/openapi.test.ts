@@ -210,12 +210,28 @@ test('docs paths must be fixed local URL paths', () => {
     '/a b',
     '/a\u0001b',
     '/a%2',
+    '/api/{version}',
+    '/api/caf\u00e9',
+    '/api/`name',
+    '/api/^name',
+    '/api/%2e',
+    '/api/%2e%2E',
+    '/api/.%2e',
+    '/api/%2e.',
   ]) {
     assert.throws(
       () => createApp({ routes: [], docs: { title: 'Orders', version: '1', path } }),
       /docs\.path/,
     )
   }
+})
+
+test('docs paths accept percent-encoded non-ASCII characters', async () => {
+  const app = createApp({ docs: { title: 'Orders', version: '1', path: '/a%C3%A9' } })
+  const page = await http(app, '/a%C3%A9')
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), /data-url="a%C3%A9\/openapi.json"/)
+  assert.equal((await http(app, '/a%C3%A9/openapi.json')).status, 200)
 })
 
 test('docs paths with replacement characters retain their relative document URL', async () => {

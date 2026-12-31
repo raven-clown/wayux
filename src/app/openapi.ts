@@ -14,7 +14,7 @@ export interface OpenApiInfo {
 
 /** Configuration for the reference page and its OpenAPI document. */
 export interface DocsOptions extends OpenApiInfo {
-  /** Reference page path. Defaults to `/docs`. */
+  /** Default `/docs`. Setting it moves `/openapi.json` to `<path>/openapi.json`. */
   path?: string
 }
 
@@ -148,7 +148,7 @@ const problem = (description: string, schema: object) => ({
 const REFERENCE_SCRIPT =
   'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0/dist/browser/standalone.js'
 const REFERENCE_HASH = 'sha256-Ai3OecS0N3GsPMHi4ljGxiZ+q2g6qgA2npo1iqe6Hs0='
-const INVALID_DOCS_PATH = /[\s?#\\:*<>"]|\/\/|(?:^|\/)\.{1,2}(?:\/|$)|%(?![\da-f]{2})/i
+const INVALID_DOCS_PATH = /[^!-~]|[?#\\:*<>"{`}^]|\/\/|\/(?:\.|%2e){1,2}(?:\/|$)|%(?![\da-f]{2})/i
 
 const DOCS_PAGE = `<!doctype html>
 <html>
@@ -166,11 +166,7 @@ const DOCS_PAGE = `<!doctype html>
 /** Serves the document and a page to read it. */
 export function docRoutes(routes: readonly AnyRoute[], info: DocsOptions): AnyRoute[] {
   const page = info.path ?? '/docs'
-  if (
-    !page.startsWith('/') ||
-    Array.from(page).some((char) => char.charCodeAt(0) < 32) ||
-    INVALID_DOCS_PATH.test(page)
-  ) {
+  if (!page.startsWith('/') || INVALID_DOCS_PATH.test(page)) {
     throw new Error('docs.path must be an absolute, fixed URL path')
   }
   const base = page.replace(/\/$/, '')
