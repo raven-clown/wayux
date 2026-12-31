@@ -11,7 +11,7 @@
 
 ### Fixed
 
-- `/readyz` answers when a check hangs. A check that takes longer than 2 seconds is not ready, and the reply names it. Change the limit of a module with `defineModule('db', { ready, readyTimeout: 5_000 })`.
+- `/readyz` answers when a check hangs. A check that takes longer than 2 seconds is not ready, and the reply names it. Change the limit of a module with `defineModule('db', { ready, readyTimeout: 5_000 })`. A check that still runs is not started again, so give the calls in `ready` their own timeout: one that never ends keeps the module not ready until a restart.
 
 ## 0.2.0
 
