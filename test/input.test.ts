@@ -393,3 +393,91 @@ test('date and date-time check the calendar and clock', async () => {
     assert.equal((await http(app, '/time', json(time))).status, 200, time)
   }
 })
+
+test('uri, ipv4 and ipv6 check the whole value', async () => {
+  const app = createApp({
+    routes: [
+      route.post('/uri', { body: t.string({ format: 'uri' }) }, (c) => c.body),
+      route.post('/ipv4', { body: t.string({ format: 'ipv4' }) }, (c) => c.body),
+      route.post('/ipv6', { body: t.string({ format: 'ipv6' }) }, (c) => c.body),
+    ],
+  })
+  const valid = {
+    uri: ['https://example.com/hook?a=1&b=%20#top', 'http://[::1]:3000/', 'mailto:a@example.com'],
+    ipv4: ['10.0.0.1', '0.0.0.0', '255.255.255.255'],
+    ipv6: [
+      '::',
+      '::1',
+      '2001:db8::1',
+      '::ffff:10.0.0.1',
+      '1:2:3:4:5:6:7:8',
+      '1:2:3:4:5:6:7::',
+      '1:2:3:4:5:6:1.2.3.4',
+    ],
+  }
+  const invalid = {
+    uri: [
+      'example.com/hook',
+      '//example.com',
+      'https://',
+      'https://a b',
+      'https://a/%zz',
+      '1a:b',
+      '',
+    ],
+    ipv4: ['256.0.0.1', '01.2.3.4', '1.2.3', '1.2.3.4.5', '1.2.3.4.', '1.2.3.4\n', '::1', ''],
+    ipv6: [
+      '1::2::3',
+      '1::2:3:4::5:6:7:8',
+      ':::',
+      '1:2:3:4:5:6:7',
+      '1:2:3:4:5:6:7:8:9',
+      '1:2:3:4::5:6:7:8',
+      ':1',
+      '1:',
+      '12345::',
+      'g::1',
+      '1.2.3.4',
+      '1.2.3.4::',
+      '::1.2.3.4:5',
+      '::256.0.0.1',
+      'fe80::1%eth0',
+      '',
+    ],
+  }
+  for (const format of ['uri', 'ipv4', 'ipv6'] as const) {
+    for (const value of valid[format]) {
+      assert.equal((await http(app, `/${format}`, json(value))).status, 200, `${format} ${value}`)
+    }
+    for (const value of invalid[format]) {
+      const response = await http(app, `/${format}`, json(value))
+      assert.equal(response.status, 422, `${format} ${value}`)
+      assert.equal((await response.json()).issues[0].message, `must be a valid ${format}`)
+    }
+  }
+})
+
+test('a long value that is not a URL or an IP address is refused fast', () => {
+  const long = 200_000
+  const values = {
+    uri: ['a'.repeat(long), `a:${'%20'.repeat(long)} `, `https://${'a.'.repeat(long)} `],
+    ipv4: ['1'.repeat(long), '1.'.repeat(long)],
+    ipv6: [':'.repeat(long), '1:'.repeat(long), '::1'.repeat(long)],
+  }
+  for (const format of ['uri', 'ipv4', 'ipv6'] as const) {
+    const schema = t.string({ format })
+    for (const value of values[format]) {
+      const start = performance.now()
+      assert.ok('issues' in (schema['~standard'].validate(value) as object))
+      assert.ok(performance.now() - start < 500, `${format} ${value.slice(0, 12)}`)
+    }
+  }
+})
+
+test('the length of a URL does not change the answer', () => {
+  const validate = t.string({ format: 'uri' })['~standard'].validate
+  // Patterns that keep a step for each character run out of room at about 8 million.
+  const url = `https://example.com/${'a'.repeat(12_000_000)}`
+  assert.ok(!('issues' in (validate(url) as object)))
+  assert.ok('issues' in (validate(`${url} `) as object))
+})

@@ -5,7 +5,9 @@
 ### Added
 
 - Choose where the reference page lives with `docs.path`. It also finds its document behind a proxy that adds a prefix.
+- `requestId()` middleware keeps a usable incoming `x-request-id`, makes a new one otherwise, and puts it on every reply, errors and 404s included. Use the same one in the app's `use` and in `route.with(ids)`, and the handler reads it as `c.requestId`, typed as a `string`.
 - Cookies can be partitioned for embedded pages: `c.cookie('chat', id, { sameSite: 'none', partitioned: true })`.
+- `t.string` checks URLs and IP addresses with the formats `uri`, `ipv4` and `ipv6`. `uri` needs a scheme and does not make a URL safe to call.
 
 ## 0.2.0
 
