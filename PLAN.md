@@ -56,10 +56,10 @@ Take the first open task, finish it in one commit, tick it, and repeat. Skip a t
 - [x] M1-3 Track finished offsets
 - [x] M1-4 Queues by key
 - [x] M1-5 `kafkaBroker`
-- [ ] M1-6 Rebalance and shutdown
-- [ ] M1-7 Kill the consumers
-- [ ] M1-8 Speed of events
-- [ ] M1-9 Docs
+- [x] M1-6 Rebalance and shutdown
+- [x] M1-7 Kill the consumers
+- [x] M1-8 Speed of events: handling is close to the clients, publishing is about half as fast because of our checks
+- [x] M1-9 Docs
 
 ### M2: no lost events, v0.3, 15 February to 7 March ([details](plans/m2.md))
 - [ ] M2-1 `transaction` and tables
@@ -117,3 +117,13 @@ Also: give the producer `compatibilityPartitioner`. The default one does not pic
 5. Every topic has its own queue for publishing. In a shared one, a deleted topic held up all others for 19 seconds.
 6. A partition that moves to another node is read by one loop at a time. With two, the second answer replaced events that had not run. `test/fetcher.test.ts` has a fake client for this.
 7. Left for M1-6: each new join starts all partitions again, a handler that never ends holds up `stop`, and errors while reading are tried again without telling anyone. After a `SIGKILL`, a new process waited 57 seconds to join, because the session of the client lasts 60. The others stood still for part of it, because their metadata waits behind the join on the same connection. A stop during such a wait takes 5 seconds.
+
+**31 December 2026, M1-6 to M1-9.** What a later broker task needs to know:
+
+1. `cooperative-sticky` lets a process keep its partitions. The client removes the lost ones from `consumer.assignments` first, and then calls `protocolsMetadata` before it joins again. That is the place to finish work and commit.
+2. A commit during a join is refused, and the client answers by joining once more. With steady traffic the group never came to rest, so `commits.ts` holds commits back until the join is over.
+3. Other processes hear of a join with their next heartbeat. It is now 1 second, because a partition that moves stands still until then.
+4. After a crash, the others take over within the session of 30 seconds.
+5. `test/chaos/events.mjs` ran 5 times in a row on Kafka and on Redis, and no event was lost. On Kafka, up to 200 of 10,000 ran twice.
+6. On Redis, one `XACK` per event held the place of the next event until Redis had answered. `brokers/acks.ts` sends them together, and NATS and RabbitMQ can use it too.
+7. Publishing is far behind the clients, because of the checks. The numbers are in `benchmarks/README.md`. The largest single part is that `publish` reads its own JSON back.

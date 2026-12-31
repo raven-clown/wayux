@@ -27,7 +27,7 @@ Nothing but Wayu. `dependencies` is empty and stays empty.
 | Optional package | For | Newest | Why this one |
 |---|---|---|---|
 | `ioredis` | `wayux/redis` | 6.2 | Any client with `call`, `duplicate` and `disconnect` works |
-| `@platformatic/kafka` | `wayux/kafka` (0.2) | 2.24 | Plain JavaScript, so no compiler in Alpine images. `kafkajs` has no new releases |
+| `@platformatic/kafka` | `wayux/kafka` | 2.24 | Plain JavaScript, so no compiler in Alpine images. `kafkajs` has no new releases |
 | `pg` | `wayux/postgres` (0.3) | 8.23 | The common choice. We only need `query` and `connect` |
 | `crossws` | `wayux/ws` (0.4) | 0.4 | One API for all runtimes |
 | `@nats-io/transport-node`, `@nats-io/jetstream` | `wayux/nats` (0.4) | 3.5 | The official client, in plain JavaScript |
@@ -54,7 +54,7 @@ Nothing but Wayu. `dependencies` is empty and stays empty.
 | Service | Image | Also tested in CI |
 |---|---|---|
 | Redis | `redis:8` | `redis:6.2`, `redis:7`, `valkey:9` |
-| Kafka (0.2) | `apache/kafka:4.2.2` | `apache/kafka:3.8.0` |
+| Kafka | `apache/kafka:4.2.2` | `apache/kafka:3.8.0` |
 | PostgreSQL (0.3) | `postgres:19` | 15 and 17 |
 | NATS, RabbitMQ (0.4) | newest of `nats` and `rabbitmq` | the oldest that passes, found in N-1 |
 

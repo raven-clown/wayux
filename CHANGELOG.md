@@ -1,12 +1,35 @@
 # Changelog
 
-## 0.2.0-beta.5
+## 0.2.0
 
-Events on Kafka. Try it with `npm i wayux@next @platformatic/kafka`. Apps on beta.4 need no change, and all but `wayux/kafka` still runs on Node 20. To keep events in order, name their key: `event('order.paid', { id: t.string() }, { key: 'id' })`.
+Events on Kafka, less work per request, and helpers for what most APIs need: reply statuses, redirects, cookies, file uploads and login by token. It has everything from the betas below. Most apps on 0.1 need no change. Read "Upgrade" if you wrote a broker, read events from other programs, use `bodyLimit` or file forms, or have a middleware that returns `cookies` or `cookie`.
 
 ### Added
 
-- Events on Kafka: `npm i @platformatic/kafka`, then `import { kafkaBroker } from 'wayux/kafka'` and `createBus(kafkaBroker('localhost:9092'))`. It needs Node 22.22 or newer, or Bun. Events with the same `key` are handled one by one, in order, while events with other keys go on. An event that never ends stops its partition after 1,000 more, so put a time limit on calls to other systems. As with every broker, an event can arrive more than once. For now, more events than usual repeat when processes start or stop, and after a crash the others can wait up to a minute.
+- When a process that reads from Kafka starts or stops, only the partitions that move stand still, for about a second. The one that had them first finishes its work, for 15 seconds at most. After a crash, the others take over within 30 seconds. We killed processes while 10,000 events were on their way, 5 times in a row, and no event was lost.
+- [docs/EVENTS.md](https://github.com/raven-clown/wayux/blob/main/docs/EVENTS.md) compares the brokers, shows how to set up Kafka, and how to write your own broker.
+
+### Changed
+
+- Events on Redis are faster. One process handles twice as many quick events per second, and publishes 27% more. Events that are done share one `XACK`, and the next ones do not wait for it.
+
+### Upgrade
+
+- If your client code finds a network error by its missing headers, it no longer does. Old: `if (!result.headers)`. New: `if (result.error?.code === 'network')`.
+- A date that does not exist, such as February 30, now gives a 422 with the `date` and `date-time` formats. In a reply with `returns` it gives a 500. Old: `t.string({ format: 'date' })` let it pass. New: correct the date, or use `t.string()`.
+- Only for `wayux/kafka` from 0.2.0-beta.5: stop all old processes before you start new ones. Kafka does not let both read the same events, so a new process fails at startup while an old one runs. Nothing is lost, and the new ones go on where the old ones stopped.
+
+### Fixed
+
+- On Redis, an event no longer runs again only because its `XACK` failed. The `XACK` is sent again.
+
+## 0.2.0-beta.5
+
+Events on Kafka. Try it with `npm i wayux@next @platformatic/kafka`. Apps on beta.4 need no change, and all but `wayux/kafka` still runs on Node 20. To keep events in order, name their key: `event('order.paid', { id: t.string() }, { key: 'id' })`. For now, more events than usual repeat when processes start or stop, and after a crash the others can wait up to a minute.
+
+### Added
+
+- Events on Kafka: `npm i @platformatic/kafka`, then `import { kafkaBroker } from 'wayux/kafka'` and `createBus(kafkaBroker('localhost:9092'))`. It needs Node 22.22 or newer, or Bun. Events with the same `key` are handled one by one, in order, while events with other keys go on. An event that never ends stops its partition after 1,000 more, so put a time limit on calls to other systems. As with every broker, an event can arrive more than once.
   On Bun, it needs 1.3 or newer.
 - `kafkaBroker` does not create topics by itself. At startup it names all that are missing, with the commands that create them. Set `createTopics: true` for development.
   Startup checks the topics that the app reads. One that it only publishes to is checked at the first `publish`.
@@ -17,7 +40,7 @@ To prepare for Kafka, brokers now get the id and key of each event. Try it with 
 
 ### Added
 
-- An event can name the field that keeps it in order: `event('order.paid', { id: t.string() }, { key: 'id' })`. The field must always hold text or a number, and `publish` refuses empty text. The message carries the value as `partitionkey`. It is for Kafka, which comes in a later beta. Memory and Redis do not keep the order.
+- An event can name the field that keeps it in order: `event('order.paid', { id: t.string() }, { key: 'id' })`. The field must always hold text or a number, and `publish` refuses empty text. The message carries the value as `partitionkey`. It is for Kafka. Memory and Redis do not keep the order.
 - `bus.publish(event, data, { tx })` gives an open database transaction to a broker that can save the event in it. The memory and Redis brokers throw, because they send at once.
 - A broker can have a `start(topics)`. The app calls it before it subscribes, with every topic it reads and their dead letter topics.
 - `onError` also gets the reason when the broker cannot store a dead letter.
@@ -61,7 +84,7 @@ The parts most APIs need: reply statuses, redirects, cookies, file uploads and l
 ### Fixed
 
 - A Zod or Valibot list of files also takes a single file from a form: `body: { files: z.array(z.file()) }`. It does not work yet for every body that is one whole `z.object` or `v.object`.
-- An error with a less common status, such as 423, gets the standard title of that status, such as `Locked`. Before, it got `Error`.
+- An error with a less common status, such as 423, gets the standard title of that status, such as `Locked`. It used to get `Error`.
 - The client gives `undefined` for every empty reply of a handler that returns nothing, as the types say. Before, it gave an empty string when the status was not 204.
 - A 205 reply never has a body. Before, `app.fetch` failed with a 500 on Node when the handler returned a value. Bun sent the value.
 

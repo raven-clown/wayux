@@ -35,7 +35,7 @@ An issue that names a task from the plan, such as `D-2`, follows the details of 
 
 Each of these lives in its own file and needs no change to the core:
 
-- **Brokers:** others than Kafka, NATS and RabbitMQ, which are in the plan. Implement `Broker` from `src/events/broker.ts` and pass `contract()` from `test/support/contract.ts`.
+- **Brokers:** others than Kafka, NATS and RabbitMQ, which are in the plan. Read ["Your own broker"](docs/EVENTS.md#your-own-broker), then pass `contract()` from `test/support/contract.ts` and `npm run chaos`.
 - **Extras:** sessions, compression, ETags.
 - **Examples:** a React front end, a database library.
 

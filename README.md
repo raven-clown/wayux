@@ -49,7 +49,7 @@ if (error) console.log(error.code) // 'not_found' | 'unauthorized' | 'invalid_re
 else console.log(data.name) // string
 ```
 
-> **Status: 0.1, experimental.** Nobody has run it in production yet.
+> **Status: 0.2, experimental.** Nobody has run it in production yet.
 
 | Runs on | Works with |
 |---|---|
@@ -59,7 +59,7 @@ All of these are tested. See [docs/VERSIONS.md](docs/VERSIONS.md).
 
 ## New in 0.2
 
-Try it with `npm i wayux@next`. The newest parts may still wait for the next beta, see the [changelog](CHANGELOG.md).
+Events on [Kafka](docs/EVENTS.md#kafka), less work per request, and helpers for what most APIs need. If you come from 0.1, read "Upgrade" in the [changelog](CHANGELOG.md).
 
 ```ts
 // The reply is a 201, and the OpenAPI document says so.
@@ -103,7 +103,7 @@ A file is in memory as a whole. Send large ones straight to storage with a signe
 | Monolith | `createApp({ routes })` |
 | Modular monolith | Split into `defineModule(name, { routes, consumers, start, stop, ready })` |
 | Microservices | Deploy the same image several times with a different `MODULES` |
-| Event-driven | `event()`, `on()` and `bus.publish()`, in memory or on Redis Streams |
+| Event-driven | `event()`, `on()` and `bus.publish()`, in memory, on Redis Streams or on Kafka |
 
 ```ts
 // Runs everything, or only the modules named in MODULES.
@@ -114,14 +114,23 @@ const billing = connect(billingModule, process.env.BILLING_URL, { timeout: 2_000
 ```
 
 ```ts
-const OrderPaid = event('order.paid', { id: t.string() })
-const bus = createBus(redisBroker(new Redis(url)))      // or memoryBroker()
+const OrderPaid = event('order.paid', { id: t.string() }, { key: 'id' })
+const bus = createBus(redisBroker(new Redis(url)))      // or memoryBroker(), or kafkaBroker('localhost:9092')
 
 on(OrderPaid, { retries: 5 }, async (order, info) => console.log(order.id, info.attempt))
 await bus.publish(OrderPaid, { id: '42' })
 ```
 
-Every module gets its own copy of an event, and replicas of a module share the work. Failed events are retried, then kept in `events:<event>.dead.<consumer>`.
+Every module gets its own copy of an event, and replicas of a module share the work. Failed events are retried, then kept as dead letters in `<event>.dead.<consumer>`.
+
+| | Memory | Redis | Kafka |
+|---|---|---|---|
+| Waiting events survive a restart | No | Yes | Yes |
+| Events with the same `key` stay in order | No | No | Yes |
+| Stops an event that kills the process again and again | No | Yes | No |
+| Drops an event that nobody has read | When the process ends | After 1,000,000 newer ones, or your `maxLength` | After the retention time of the topic |
+
+[docs/EVENTS.md](docs/EVENTS.md) has the details, how to set up Kafka, and how to write your own broker.
 
 An event travels as JSON and is checked again when it arrives, so its schema has to accept its own result. `z.coerce.date()` works, and `publish` refuses data that the consumer could not read. A transform runs on both sides, so it must leave its own result as it is.
 
@@ -177,17 +186,16 @@ This last table is older. It is from 20 December 2026, with TypeScript 5.9 on a 
 ## When to choose something else
 
 - **Fastify** for a large set of proven plugins, with about the same speed on Node.
-- **NestJS** for dependency injection, or Kafka, NATS, RabbitMQ and gRPC today.
+- **NestJS** for dependency injection, or NATS, RabbitMQ and gRPC today.
 - **Encore** if you want your cloud infrastructure created from code.
 - **Hono or Elysia** if you need WebSockets, which Wayu does not have yet.
 
-Also missing: rate limiting, sessions, an outbox, and brokers for Kafka, NATS and RabbitMQ. [Help is welcome](CONTRIBUTING.md).
+Also missing: rate limiting, sessions, an outbox, and brokers for NATS and RabbitMQ. [Help is welcome](CONTRIBUTING.md).
 
 ## What comes next
 
 | Version | Contents |
 |---|---|
-| 0.2 | Faster on Node and Bun, helpers for status codes, redirects, cookies and file uploads, then Kafka |
 | 0.3 | An outbox on PostgreSQL, so no event is lost |
 | 0.4 | WebSockets, JWT, rate limits, then NATS and RabbitMQ |
 | 0.5 | Website and Kubernetes tests in CI |
@@ -201,6 +209,7 @@ The tasks are in [PLAN.md](PLAN.md), and the release rules in [docs/VERSIONS.md]
 | [examples/shop](examples/shop) | Two modules, run together or as two services |
 | [From Express to Wayu](docs/from-express.md) | Move from Express to Wayu with one example |
 | [benchmarks](benchmarks) | How the numbers above were made, and how to run them |
+| [docs/EVENTS.md](docs/EVENTS.md) | Pick a broker, use Kafka, or write your own broker |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How a request and an event move through the code |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Your first pull request |
