@@ -67,7 +67,7 @@ test('a check that hangs is not ready, and the others keep their result', async 
   const app = createApp({
     modules: [
       defineModule('db', {
-        readyTimeout: 20,
+        readyTimeout: 100,
         ready: () => {
           calls++
           return new Promise((resolve) => {
@@ -92,6 +92,23 @@ test('a check that hangs is not ready, and the others keep their result', async 
   assert.equal(calls, 2, 'a check that ended is started again')
   finish(true)
   assert.equal((await again).checks.db, true)
+})
+
+test('a check that never ends is started again after 10 times its limit', async () => {
+  const ends: ((isReady: boolean) => void)[] = []
+  const ready = () => new Promise<boolean>((resolve) => ends.push(resolve))
+  const app = createApp({ modules: [defineModule('db', { readyTimeout: 50, ready })] })
+  assert.equal((await app.ready()).ok, false)
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  const next = app.ready()
+  assert.equal(ends.length, 2)
+
+  ends[0]!(false)
+  await new Promise((resolve) => setImmediate(resolve))
+  const same = app.ready()
+  assert.equal(ends.length, 2, 'the late end of the first check changes nothing')
+  ends[1]!(true)
+  assert.deepEqual([(await next).ok, (await same).ok], [true, true])
 })
 
 test('a check that is always too slow does not go in and out of ready', async () => {

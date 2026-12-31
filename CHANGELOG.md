@@ -2,7 +2,7 @@
 
 ## 0.2.1
 
-Five pull requests, each from somebody who had not worked on Wayu before. Thank you! Your code needs no change. Look at one thing: when the `ready` of a module takes longer than 2 seconds, `/readyz` now says that it is not ready. If yours needs more, raise its `readyTimeout`.
+Five pull requests, each from somebody who had not worked on Wayu before. Thank you! Most apps need no change. Read "Upgrade" if a `ready` of yours can take longer than 2 seconds, or if a proxy shows `/docs` under another path.
 
 ### Added
 
@@ -13,7 +13,12 @@ Five pull requests, each from somebody who had not worked on Wayu before. Thank 
 
 ### Fixed
 
-- `/readyz` answers when a check hangs. A check that takes longer than 2 seconds is not ready, and the reply names it. Change the limit of a module with `defineModule('db', { ready, readyTimeout: 5_000 })`. A check that still runs is not started again, so give the calls in `ready` their own timeout: one that never ends keeps the module not ready until a restart.
+- `/readyz` answers when a check hangs. A check that takes longer than 2 seconds is not ready, and the reply names it. Change the limit of a module with `defineModule('db', { ready, readyTimeout: 5_000 })`. While a check still runs, Wayu does not start it again until 10 times the limit has passed, so a slow database does not get more and more calls. Thanks to @sar-kaar, who wrote this in #118.
+
+### Upgrade
+
+- A `ready` that takes longer than 2 seconds now counts as not ready. Old: `/readyz` waited for it. New: raise the limit with `readyTimeout`, and give the calls inside `ready` a shorter timeout of their own. The `ready` of a broker you wrote has to answer within 2 seconds, and that limit is fixed.
+- The page at `/docs` now looks for `openapi.json` next to itself. This only matters if a proxy shows the page under another path, such as `/help/docs`, and sends `/openapi.json` to the app on its own. Old: the browser asked for `/openapi.json`. New: it asks for `/help/openapi.json`, so let the proxy send that to the app too.
 
 ## 0.2.0
 

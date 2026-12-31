@@ -29,7 +29,7 @@ export interface Broker {
     concurrency: number,
     handle: MessageHandler,
   ): Promise<Stop>
-  /** Has to end, also without a connection: a call that hangs is not made again. */
+  /** Has to end, also without a connection. After one that hangs, the next waits 20 seconds. */
   ready(): Promise<boolean>
   /**
    * Each app calls it when it stops, also when `start` never ran. The first call ends the broker

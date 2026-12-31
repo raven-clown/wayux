@@ -113,7 +113,7 @@ export function myBroker(): Broker {
 - When `handle` rejects, the message comes back after a wait. This also happens when the app stops.
 - `deliveries` is 1 the first time, and counts up when a message comes back. If your system cannot count, say so in your docs.
 - `message` is text. Pass it on as it is. The `id` of a message is unique inside its topic.
-- `ready` has to end, also without a connection. After 2 seconds it counts as not ready, and Wayu does not call it again while it still runs.
+- `ready` has to end, also without a connection. After 2 seconds it counts as not ready. While it still runs, Wayu waits 20 seconds before it calls it again.
 - Wayu does the checks, the retries and the dead letters. A dead letter is a normal `publish` to `<event>.dead.<consumer>`.
 
 The brokers in this repository all pass `contract()` in [`test/support/contract.ts`](../test/support/contract.ts). Copy it to test yours. To see what happens when processes are killed, add your broker to [`test/chaos/events.mjs`](../test/chaos/events.mjs).
