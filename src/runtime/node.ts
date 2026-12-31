@@ -1,18 +1,15 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
-import { Readable } from 'node:stream'
 import type { App } from '../app/app.ts'
 import { isPromise } from '../base/promise.ts'
 import type { Context, Reply, Source } from '../http/context.ts'
 import { Fail, tooLarge } from '../http/errors.ts'
 import { problemReply } from '../http/reply.ts'
-import { discard, isEmpty, join } from '../http/web.ts'
+import { checkFinal, discard, isEmpty, join, readChunks } from '../http/web.ts'
 import type { Listener } from './listener.ts'
+import { alreadyRead, cutShort, toBody } from './request-body.ts'
 
 const HOST = /^(?:[\w.-]+|\[[\da-f:.]+\])(?::\d{0,5})?$/i
-const ALREADY_READ =
-  'Something read the request body before the route did, such as express.json() or a middleware'
-const cutShort = () => new Fail('invalid_request', 400, 'The body was cut short')
 
 // Reads Node's own objects. Building a Request for every call is far slower.
 class NodeSource implements Source {
@@ -65,8 +62,11 @@ class NodeSource implements Source {
   bytes(limit: number) {
     const input = this.#in
     if (Number(input.headers['content-length']) > limit) return Promise.reject(tooLarge(limit))
+    if (this.#request?.bodyUsed) return Promise.reject(alreadyRead())
+    // A clone of the request may have taken a part of the body, and only this stream has it all.
+    if (this.#request?.body) return readChunks(this.#request.body, limit)
     // None of the events below would come any more.
-    if (input.readableEnded) return Promise.reject(new Error(ALREADY_READ))
+    if (input.readableEnded) return Promise.reject(alreadyRead())
     if (input.destroyed) return Promise.reject(cutShort())
     return new Promise<Uint8Array>((resolve, reject) => {
       const chunks: Uint8Array[] = []
@@ -96,13 +96,14 @@ class NodeSource implements Source {
       method: this.method,
       headers,
       signal: this.signal,
-      ...(hasBody && { body: Readable.toWeb(this.#in), duplex: 'half' }),
+      ...(hasBody && { body: toBody(this.#in), duplex: 'half' }),
     } as RequestInit)
   }
 }
 
 function send(reply: Reply, input: IncomingMessage, out: ServerResponse, isDraining: boolean) {
   const { status, headers } = reply
+  checkFinal(status)
   const body = isEmpty(input.method!, status) ? null : reply.body
   if (isDraining || hasUnreadBody(input)) headers.connection = 'close'
 

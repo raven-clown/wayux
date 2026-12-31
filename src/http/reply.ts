@@ -4,7 +4,7 @@ import { type Context, HEADER_NAME, isSendable, type Reply } from './context.ts'
 import { type Fail, toProblem } from './errors.ts'
 import type { RouteOptions } from './route-types.ts'
 import { isStream, streamReply } from './stream.ts'
-import { isBodyless, PLAIN_TEXT } from './web.ts'
+import { discard, isBodyless, PLAIN_TEXT } from './web.ts'
 
 /** Tells the app about an error the client must not see. */
 export type Report = (error: unknown, c: Context) => void
@@ -68,6 +68,7 @@ export function finish(c: Context, reply: Reply): Maybe<Reply> {
     // The error reply gets the hooks that did not run yet, so none runs twice.
     hooks.length = i
     c._after = hooks
+    if (reply.body instanceof ReadableStream) discard(reply.body)
     keepHeaders(c, reply)
     throw error
   }

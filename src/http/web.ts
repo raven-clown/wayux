@@ -40,7 +40,10 @@ export class WebSource implements Source {
 }
 
 /** Counts while reading, for clients that do not say how much they send. */
-async function readChunks(body: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+export async function readChunks(
+  body: ReadableStream<Uint8Array>,
+  limit: number,
+): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   let size = 0
   for await (const chunk of body as unknown as AsyncIterable<Uint8Array>) {
@@ -75,6 +78,11 @@ export function join(chunks: readonly Uint8Array[], size: number): Uint8Array {
 export const isEmpty = (method: string, status: number) => method === 'HEAD' || isBodyless(status)
 export const isBodyless = (status: number) => status === 204 || status === 205 || status === 304
 
+/** After a 1xx a client waits for the real answer. Node and Bun would send one all the same. */
+export function checkFinal(status: number) {
+  if (status >= 100 && status < 200) throw new RangeError(`A reply cannot have status ${status}`)
+}
+
 /** Closes a stream nobody will read. It may be in use or already broken, which is fine here. */
 export const discard = (stream: ReadableStream) => void stream.cancel().catch(() => {})
 
@@ -100,6 +108,7 @@ export function isPlainText({ status, headers, body }: Reply): boolean {
 export function toResponse(reply: Reply, method: string): Response {
   const { status, headers } = reply
   let { body } = reply
+  checkFinal(status)
   if (body && isEmpty(method, status)) {
     if (body instanceof ReadableStream) discard(body)
     body = null
