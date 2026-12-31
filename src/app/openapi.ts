@@ -47,9 +47,9 @@ const SUCCESS: Record<number, string> = {
 
 export function openapi(
   routes: readonly AnyRoute[],
-  info: OpenApiInfo = { title: 'API', version: '0.0.0' },
+  info: DocsOptions = { title: 'API', version: '0.0.0' },
 ): Record<string, unknown> {
-  const { title, version, description, servers } = info
+  const { servers, path, ...about } = info
   // A Map, so a path such as /__proto__ cannot reach Object.prototype.
   const paths = new Map<string, Map<string, unknown>>()
   for (const route of routes) {
@@ -60,7 +60,7 @@ export function openapi(
   }
   return {
     openapi: '3.1.0',
-    info: { title, version, ...(description !== undefined && { description }) },
+    info: about,
     ...(servers && { servers }),
     paths: Object.fromEntries([...paths].map(([path, ops]) => [path, Object.fromEntries(ops)])),
     components: { schemas: { Problem: PROBLEM } },
@@ -148,6 +148,7 @@ const problem = (description: string, schema: object) => ({
 const REFERENCE_SCRIPT =
   'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0/dist/browser/standalone.js'
 const REFERENCE_HASH = 'sha256-Ai3OecS0N3GsPMHi4ljGxiZ+q2g6qgA2npo1iqe6Hs0='
+const INVALID_DOCS_PATH = /[\s?#\\:*<>"]|\/\/|(?:^|\/)\.{1,2}(?:\/|$)|%(?![\da-f]{2})/i
 
 const DOCS_PAGE = `<!doctype html>
 <html>
@@ -167,11 +168,8 @@ export function docRoutes(routes: readonly AnyRoute[], info: DocsOptions): AnyRo
   const page = info.path ?? '/docs'
   if (
     !page.startsWith('/') ||
-    page.includes('//') ||
     Array.from(page).some((char) => char.charCodeAt(0) < 32) ||
-    /[\s?#\\:*<>"]/.test(page) ||
-    page.split('/').some((part) => part === '.' || part === '..') ||
-    /%(?![\da-f]{2})/i.test(page)
+    INVALID_DOCS_PATH.test(page)
   ) {
     throw new Error('docs.path must be an absolute, fixed URL path')
   }

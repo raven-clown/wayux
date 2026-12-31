@@ -156,6 +156,31 @@ test('docs configuration stays out of OpenAPI metadata and preserves CSP', async
   assert.match(await response.text(), /integrity="sha256-[A-Za-z0-9+/]+=*"/)
 })
 
+test('openapi preserves supplied info fields without including docs options', async () => {
+  const docs = {
+    title: 'Orders',
+    version: '1.0.0',
+    contact: { name: 'API support', email: 'support@example.com' },
+    license: { name: 'MIT' },
+    path: '/api/reference',
+    servers: [{ url: 'https://api.example.com' }],
+  }
+  const app = createApp({ docs })
+  const spec = (await (await http(app, '/api/reference/openapi.json')).json()) as {
+    info: Record<string, unknown>
+    servers: unknown
+  }
+  assert.deepEqual(spec.info, {
+    title: docs.title,
+    version: docs.version,
+    contact: docs.contact,
+    license: docs.license,
+  })
+  assert.deepEqual(spec.servers, docs.servers)
+  assert.deepEqual(app.openapi().info, spec.info)
+  assert.deepEqual(app.openapi(docs).info, spec.info)
+})
+
 test('a docs path ending in a slash resolves its document behind a proxy', async () => {
   const app = createApp({
     routes: [],
@@ -173,7 +198,19 @@ test('a docs path ending in a slash resolves its document behind a proxy', async
 })
 
 test('docs paths must be fixed local URL paths', () => {
-  for (const path of ['relative', '//example.com', '/a/../b', '/:id', '/a?b', '/a#b']) {
+  for (const path of [
+    'relative',
+    '//example.com',
+    '/a//b',
+    '/a/./b',
+    '/a/../b',
+    '/:id',
+    '/a?b',
+    '/a#b',
+    '/a b',
+    '/a\u0001b',
+    '/a%2',
+  ]) {
     assert.throws(
       () => createApp({ routes: [], docs: { title: 'Orders', version: '1', path } }),
       /docs\.path/,
