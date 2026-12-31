@@ -19,7 +19,7 @@ Every row is tested with the package as users install it: `npm run compat`.
 | `@platformatic/kafka` | 2.24 | 2.24 | not tried |
 | Kafka | 3.8 | 4.2 | not tried |
 
-Last run: 20 December 2026. The Redis range comes from the commands we use. That run used Redis 7.0, and CI covers the others. The Kafka rows are from 29 December 2026.
+Last run: 31 December 2026, with Redis 8 and Kafka 4.2. CI covers the older versions of both. The Redis range comes from the commands we use.
 
 Some parts need newer versions, because their clients do: `wayux/kafka` needs Node 22.22 or Bun 1.3, and `wayux/nats` will need Node 22. They check the version when they start and say what to upgrade. Contributors need Node 22.22 too.
 
@@ -39,7 +39,7 @@ Some parts need newer versions, because their clients do: `wayux/kafka` needs No
 
 | Number | Example | May contain |
 |---|---|---|
-| Patch | 0.2.**1** | Fixes. Before 1.0 also a new optional field that changes nothing for people who do not use it. Never a change that can break a user |
+| Patch | 0.2.**1** | Fixes. Before 1.0 also a small new option or function that changes nothing for people who do not use it. Never a change that can break a user |
 | Minor before 1.0 | 0.**3**.0 | Features, and breaking changes with upgrade notes |
 | Minor after 1.0 | 1.**3**.0 | Features only |
 | Major | **2**.0.0 | Breaking changes that 1.x warned about |
@@ -70,6 +70,7 @@ Each release does one thing that a user can notice.
 | 0.2.0-beta.4 | New `Broker` interface with `id`, `key`, `tx` and `start`. Redis and memory use it | The broker contract passes |
 | 0.2.0-beta.5 | `wayux/kafka`: publish, consume, order by key | The contract passes on Kafka |
 | 0.2.0 | Rebalance and shutdown, speed of events, docs | None of 10,000 events is lost when consumers are killed, 5 runs in a row. Duplicates are allowed. Redis and Kafka are at most 20% behind their own client libraries, or the docs show the number and the reason |
+| 0.2.x | Fixes, and small helpers that people send in | |
 
 **Breaks:** people who wrote their own broker. `publish` gets a third argument. Events from other programs need an `id`. A middleware that returns `cookies` or `cookie` fails each request with a 500, and often no longer compiles, because the context now uses those names.
 

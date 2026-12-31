@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
+
+Five pull requests, each from somebody who had not worked on Wayu before. Thank you! Your code needs no change. Look at one thing: when the `ready` of a module takes longer than 2 seconds, `/readyz` now says that it is not ready. If yours needs more, raise its `readyTimeout`.
 
 ### Added
 
