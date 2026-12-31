@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { subscribe, unsubscribe } from 'node:diagnostics_channel'
 import { type TestContext, test } from 'node:test'
 import { Admin, Consumer, compatibilityPartitioner, Producer } from '@platformatic/kafka'
+import { waitAtMost } from '../src/base/promise.ts'
 import { type KafkaBrokerOptions, kafkaBroker } from '../src/brokers/kafka/kafka.ts'
 import { readTopic } from '../src/brokers/kafka/reader.ts'
 import { createApp, createBus, defineModule, event, on, t as type } from '../src/index.ts'
@@ -467,6 +468,41 @@ test('Kafka: a process that lost its place in the group goes on, and repeats not
   await until(async () => (await committed('g', 'work')) === BigInt(sent))
   assert.equal(seen.length, sent, 'some events ran twice')
   await stop()
+})
+
+test('Kafka: late work never moves the commit of another process back', { skip }, async (t) => {
+  const { prefix, admin, make, read, committed } = setUp(t)
+  await admin.createTopics({ topics: [`${prefix}work`], partitions: 1, replicas: 1 })
+  const created: Consumer[] = []
+  const onCreated = (message: unknown) => {
+    const { instance } = message as { instance: unknown }
+    if (instance instanceof Consumer) created.push(instance)
+  }
+  subscribe('plt:kafka:instances', onCreated)
+  t.after(() => unsubscribe('plt:kafka:instances', onCreated))
+  const broker = make()
+  const sendTen = (from: number) =>
+    Promise.all(messages(10).map((n) => broker.publish('work', `${from + n}`, { id: `${n}` })))
+  await sendTen(0)
+  const slow = createGate()
+  const first = read('work', 15_000, () => slow.opened)
+  await first.joined
+  const [{ memberId }] = created as [Consumer]
+  const seen = new Set<string>()
+  const second = read('work', 15_000, async (message) => {
+    seen.add(message)
+  })
+  await second.joined
+  const members = [{ memberId: memberId! }]
+  await admin.removeMembersFromConsumerGroup({ groupId: `g:${prefix}work`, members })
+  await until(() => seen.size === 10, 10_000)
+  await sendTen(10)
+  await until(async () => (await committed('g', 'work')) === 20n, 10_000)
+  // The client does this for each request that Kafka refuses, also while it already joins.
+  await waitAtMost(3_000, created[0]!.joinGroup({}))
+  slow.open()
+  await new Promise((r) => setTimeout(r, 1_000))
+  assert.equal(await committed('g', 'work'), 20n)
 })
 
 test('Kafka: goes on with its work while another process holds up the group', {

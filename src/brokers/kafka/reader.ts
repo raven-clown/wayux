@@ -58,7 +58,9 @@ export function readTopic(
     protocols: [{ name: 'cooperative-sticky', version: 3 }],
     // The client calls it before each join, and joins when it resolves.
     protocolsMetadata: async () => {
-      await letGo()
+      // The client can start a join while another one still waits here.
+      leaving = leaving.then(letGo)
+      await leaving
       return Buffer.alloc(0)
     },
   })
@@ -78,6 +80,7 @@ export function readTopic(
   const held = new Map<number, Held>()
   /** Where a partition goes on when it comes back after we lost our place in the group. */
   const finished = new Map<number, bigint>()
+  let leaving = Promise.resolve()
   let stopping: Promise<void> | null = null
 
   const listAssigned = () => new Set(consumer.assignments?.flatMap(({ partitions }) => partitions))
