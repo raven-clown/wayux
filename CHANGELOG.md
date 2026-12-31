@@ -5,6 +5,7 @@
 ### Added
 
 - Configure the API reference page with `docs.path`. Its OpenAPI URL resolves relative to the page, including behind a path-prefixing proxy.
+- Cookies can be partitioned for embedded pages: `c.cookie('chat', id, { sameSite: 'none', partitioned: true })`.
 
 ## 0.2.0
 

@@ -60,12 +60,14 @@ test('a cookie is safe unless you ask for something else', async () => {
     c.cookie('b', '\u0e2a; x="1"\r\n', { maxAge: 3600, sameSite: 'strict' })
     c.cookie('c', 'x', { path: '/admin', domain: 'example.com', httpOnly: false, secure: false })
     c.cookie('d', 'x', { sameSite: 'none', maxAge: 0 })
+    c.cookie('e', 'x', { sameSite: 'none', partitioned: true })
   })
   assert.deepEqual(set, [
     'a=1; Path=/; HttpOnly; Secure; SameSite=Lax',
     'b=%E0%B8%AA%3B%20x%3D%221%22%0D%0A; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Strict',
     'c=x; Domain=example.com; Path=/admin; SameSite=Lax',
     'd=x; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=None',
+    'e=x; Path=/; HttpOnly; Secure; Partitioned; SameSite=None',
   ])
 })
 
@@ -73,10 +75,12 @@ test('null deletes a cookie, with the path and domain it was set with', async ()
   const set = await cookiesOf((c) => {
     c.cookie('a', null)
     c.cookie('b', null, { path: '/admin', domain: 'example.com', maxAge: 60 })
+    c.cookie('c', null, { sameSite: 'none', partitioned: true })
   })
   assert.deepEqual(set, [
     'a=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Lax',
     'b=; Max-Age=0; Domain=example.com; Path=/admin; HttpOnly; Secure; SameSite=Lax',
+    'c=; Max-Age=0; Path=/; HttpOnly; Secure; Partitioned; SameSite=None',
   ])
 })
 
@@ -102,6 +106,7 @@ test('a cookie that a browser would refuse or misread throws', async () => {
   }
   const refused: [string, object, RegExp][] = [
     ['a', { sameSite: 'none', secure: false }, /"sameSite: none" needs "secure"/],
+    ['a', { partitioned: true, secure: false }, /"partitioned" needs "secure"/],
     ['a', { sameSite: 'Lax' }, /"sameSite" must be strict, lax or none/],
     ['__Secure-a', { secure: false }, /this name needs "secure"/],
     ['__Host-a', { secure: false }, /this name needs "secure"/],
