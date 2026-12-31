@@ -46,6 +46,7 @@
     "prepublishOnly": "npm test && npm run build",
     "verify": "node scripts/verify.mjs",
     "compat": "npm run build && node scripts/compat.mjs",
+    "chaos": "npm run build && node test/chaos/events.mjs",
     "format": "biome check --write .",
     "lint": "biome check . && node scripts/structure.mjs"
   },

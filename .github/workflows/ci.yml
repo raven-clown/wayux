@@ -32,10 +32,26 @@ jobs:
       - run: npm ci
       - run: docker compose -f compose.dev.yaml up -d --wait kafka
       - run: npm run verify
+  # Consumers are killed while events are on their way, and no event may be lost.
+  chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { broker: [kafka, redis] }
+    env: { REDIS_URL: "redis://127.0.0.1:6379", KAFKA_SERVERS: "127.0.0.1:19092" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: docker compose -f compose.dev.yaml up -d --wait ${{ matrix.broker }}
+      - run: npm run chaos -- ${{ matrix.broker }}
   # The one check the main branch rule asks for, so new matrix rows need no settings change.
   ci-ok:
     if: always()
-    needs: [verify]
+    needs: [verify, chaos]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.verify.result }}" = success
+      - run: test "${{ needs.verify.result }} ${{ needs.chaos.result }}" = "success success"
