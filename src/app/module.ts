@@ -10,8 +10,13 @@ export interface ModuleOptions<R extends readonly RouteItem[]> {
   readonly start?: () => unknown
   /** Runs after the last request and event, in reverse order. */
   readonly stop?: () => unknown
-  /** Return false or throw to take this instance out of rotation. */
+  /**
+   * Return false or throw to take this instance out of rotation. Give slow calls a timeout:
+   * one that never ends keeps the module not ready until a restart.
+   */
   readonly ready?: () => unknown
+  /** A `ready` that takes more milliseconds counts as not ready. Default: 2000. */
+  readonly readyTimeout?: number
 }
 
 export interface Module<R extends AnyRoute = AnyRoute> extends Omit<ModuleOptions<any>, 'routes'> {

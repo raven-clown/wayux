@@ -145,7 +145,7 @@ The full example is in [`examples/shop`](examples/shop).
 | Path | Use |
 |---|---|
 | `/livez` | Liveness. Never checks other systems, so a slow database cannot restart your pods |
-| `/readyz` | Readiness. Runs each module's `ready` and checks the broker |
+| `/readyz` | Readiness. Runs each module's `ready` and checks the broker. A check that takes longer than 2 seconds is not ready (`readyTimeout` of `defineModule`) |
 | `/metrics` | Prometheus: request times by route pattern, events handled, memory |
 
 On SIGTERM the app turns not ready, keeps serving for 5 seconds while load balancers catch up, finishes running requests and events, then exits with 0. A stream that is still open after `grace` (20 seconds) is cut. Trace context (W3C `traceparent`) follows calls made with `from: c` and events. Manifests are in [`examples/shop/k8s`](examples/shop/k8s).

@@ -1,3 +1,4 @@
+import { waitAtMost } from '../base/promise.ts'
 import type { Stop } from '../events/broker.ts'
 import type { Bus } from '../events/bus.ts'
 import { type Observer, topicsOf } from '../events/consume.ts'
@@ -7,6 +8,10 @@ export interface Readiness {
   ok: boolean
   checks: Record<string, boolean>
 }
+
+const READY_TIMEOUT = 2_000
+// A longer timer would fire at once.
+const LONGEST_TIMER = 2_147_483_647
 
 /** Starts and stops modules, their event handlers and the bus, in a safe order. */
 export function createLifecycle(
@@ -51,30 +56,57 @@ export function createLifecycle(
     }
   }
 
+  const readyChecks = modules.flatMap((m) =>
+    m.ready ? [{ name: m.name, isReady: createCheck(m.ready, m.readyTimeout) }] : [],
+  )
+  if (bus) readyChecks.push({ name: 'bus', isReady: createCheck(() => bus.broker.ready()) })
+
   const ready = async (): Promise<Readiness> => {
     const checks: Record<string, boolean> = {}
-    const run = async (name: string, check: () => unknown) => {
-      let isReady = false
-      try {
-        isReady = (await check()) !== false
-      } catch {}
+    const run = async ({ name, isReady }: (typeof readyChecks)[number]) => {
+      const result = await isReady()
       // A module may be called "bus" too. Then both have to be ready.
-      checks[name] = isReady && checks[name] !== false
+      checks[name] = result && checks[name] !== false
     }
-    const all = modules.flatMap((m) => (m.ready ? [run(m.name, m.ready)] : []))
-    if (bus) all.push(run('bus', () => bus.broker.ready()))
-    await Promise.all(all)
+    await Promise.all(readyChecks.map(run))
     return { ok: Object.values(checks).every(Boolean), checks }
   }
 
   return { start, stop, ready }
 }
 
+/** Not ready `ms` after the check began. Until it ends, all probes share that answer. */
+function createCheck(check: () => unknown, ms = READY_TIMEOUT) {
+  let answer: Promise<boolean> | undefined
+  const run = async () => {
+    try {
+      return (await check()) !== false
+    } catch {
+      return false
+    }
+  }
+  return () => {
+    if (answer) return answer
+    let isReady = false
+    const work = run().then((result) => {
+      isReady = result
+      answer = undefined
+    })
+    answer = waitAtMost(ms, work).then(() => isReady)
+    return answer
+  }
+}
+
 function checkModules(modules: readonly Module[], bus: Bus | undefined) {
   const names = new Set<string>()
-  for (const { name, consumers = [] } of modules) {
+  for (const { name, consumers = [], readyTimeout = READY_TIMEOUT } of modules) {
     if (names.has(name)) throw new Error(`Module "${name}" is listed twice`)
     names.add(name)
+    if (!(readyTimeout >= 1 && readyTimeout <= LONGEST_TIMER)) {
+      throw new Error(
+        `Module "${name}": "readyTimeout" must be milliseconds, from 1 to ${LONGEST_TIMER}`,
+      )
+    }
     if (consumers.length && !bus) {
       throw new Error(`Module "${name}" has consumers, so the app needs a "bus"`)
     }

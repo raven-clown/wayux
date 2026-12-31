@@ -9,6 +9,10 @@
 - Cookies can be partitioned for embedded pages: `c.cookie('chat', id, { sameSite: 'none', partitioned: true })`.
 - `t.string` checks URLs and IP addresses with the formats `uri`, `ipv4` and `ipv6`. `uri` needs a scheme and does not make a URL safe to call.
 
+### Fixed
+
+- `/readyz` answers when a check hangs. A check that takes longer than 2 seconds is not ready, and the reply names it. Change the limit of a module with `defineModule('db', { ready, readyTimeout: 5_000 })`. A check that still runs is not started again, so give the calls in `ready` their own timeout: one that never ends keeps the module not ready until a restart.
+
 ## 0.2.0
 
 Events on Kafka, less work per request, and helpers for what most APIs need: reply statuses, redirects, cookies, file uploads and login by token. It has everything from the betas below. Most apps on 0.1 need no change. Read "Upgrade" if you wrote a broker, read events from other programs, use `bodyLimit` or file forms, or have a middleware that returns `cookies` or `cookie`.
