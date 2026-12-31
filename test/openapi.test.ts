@@ -99,7 +99,7 @@ test('default docs use a relative URL for the OpenAPI document', async () => {
   assert.equal(new URL(dataUrl!, 'http://example.test/proxy/docs').pathname, '/proxy/openapi.json')
   const spec = await http(app, '/openapi.json')
   assert.equal(spec.status, 200)
-  assert.equal((await spec.json()).openapi, '3.1.0')
+  assert.equal(((await spec.json()) as { openapi: string }).openapi, '3.1.0')
 })
 
 test('custom docs serve the reference and a relative OpenAPI document', async () => {
@@ -115,7 +115,7 @@ test('custom docs serve the reference and a relative OpenAPI document', async ()
   )
   const spec = await http(app, '/api/reference/openapi.json')
   assert.equal(spec.status, 200)
-  assert.equal((await spec.json()).openapi, '3.1.0')
+  assert.equal(((await spec.json()) as { openapi: string }).openapi, '3.1.0')
   assert.equal((await http(app, '/docs')).status, 404)
   assert.equal((await http(app, '/openapi.json')).status, 404)
 })
