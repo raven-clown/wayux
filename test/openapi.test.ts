@@ -129,3 +129,51 @@ test('docs routes cannot duplicate application routes', () => {
     )
   }
 })
+
+test('docs configuration stays out of OpenAPI metadata and preserves CSP', async () => {
+  const app = createApp({
+    routes: [],
+    docs: {
+      title: 'Orders',
+      version: '1.0.0',
+      description: 'Order API',
+      path: '/api/reference',
+      servers: [{ url: 'https://api.example.com' }],
+    },
+  })
+  const spec = (await (await http(app, '/api/reference/openapi.json')).json()) as {
+    info: Record<string, unknown>
+    servers: unknown
+  }
+  assert.deepEqual(spec.info, { title: 'Orders', version: '1.0.0', description: 'Order API' })
+  assert.deepEqual(spec.servers, [{ url: 'https://api.example.com' }])
+  assert.deepEqual(app.openapi().info, spec.info)
+  const response = await http(app, '/api/reference')
+  const policy = response.headers.get('content-security-policy') ?? ''
+  assert.match(policy, /script-src https:\/\/cdn\.jsdelivr\.net\//)
+  assert.match(policy, /connect-src 'self' https:\/\/api\.example\.com;/)
+  assert.match(policy, /base-uri 'none'/)
+  assert.match(await response.text(), /integrity="sha256-[A-Za-z0-9+/]+=*"/)
+})
+
+test('a docs path ending in a slash resolves its document behind a proxy', async () => {
+  const app = createApp({ routes: [], docs: { title: 'Orders', version: '1', path: '/api/reference/' } })
+  const page = await http(app, '/api/reference/')
+  assert.equal(page.status, 200)
+  const dataUrl = /data-url="([^"]+)"/.exec(await page.text())?.[1]
+  assert.equal(dataUrl, 'openapi.json')
+  assert.equal(
+    new URL(dataUrl!, 'http://example.test/proxy/api/reference/').pathname,
+    '/proxy/api/reference/openapi.json',
+  )
+  assert.equal((await http(app, '/api/reference/openapi.json')).status, 200)
+})
+
+test('docs paths must be fixed local URL paths', () => {
+  for (const path of ['relative', '//example.com', '/a/../b', '/:id', '/a?b', '/a#b']) {
+    assert.throws(
+      () => createApp({ routes: [], docs: { title: 'Orders', version: '1', path } }),
+      /docs\.path/,
+    )
+  }
+})
