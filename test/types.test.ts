@@ -286,6 +286,8 @@ export function kafkaOptions() {
   kafkaBroker('a:9092', { sasl: { mechanism: 'PLAIN', username: 'a' } })
 }
 
-createApp({ docs: { title: 'Orders', version: '1', path: '/api/reference' } })
-// @ts-expect-error the docs path must be a string
-createApp({ docs: { title: 'Orders', version: '1', path: 42 } })
+export function docsOptions() {
+  createApp({ docs: { title: 'Orders', version: '1', path: '/api/reference' } })
+  // @ts-expect-error the docs path must be a string
+  createApp({ docs: { title: 'Orders', version: '1', path: 42 } })
+}
