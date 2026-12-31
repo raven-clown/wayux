@@ -122,7 +122,7 @@ test('custom docs serve the reference and a relative OpenAPI document', async ()
 
 test('docs routes cannot duplicate application routes', () => {
   const docs = { title: 'Orders', version: '1.0.0', path: '/api/reference' }
-  for (const path of ['/api/reference', '/api/reference/openapi.json']) {
+  for (const path of ['/api/reference', '/api/reference/openapi.json'] as const) {
     assert.throws(
       () => createApp({ routes: [route.get(path, () => 'existing')], docs }),
       /defined twice/,
@@ -157,7 +157,10 @@ test('docs configuration stays out of OpenAPI metadata and preserves CSP', async
 })
 
 test('a docs path ending in a slash resolves its document behind a proxy', async () => {
-  const app = createApp({ routes: [], docs: { title: 'Orders', version: '1', path: '/api/reference/' } })
+  const app = createApp({
+    routes: [],
+    docs: { title: 'Orders', version: '1', path: '/api/reference/' },
+  })
   const page = await http(app, '/api/reference/')
   assert.equal(page.status, 200)
   const dataUrl = /data-url="([^"]+)"/.exec(await page.text())?.[1]
