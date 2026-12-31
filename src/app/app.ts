@@ -14,7 +14,7 @@ import { Router } from '../http/router.ts'
 import { bunFetch, discard, isPlainText, toResponse, WebSource } from '../http/web.ts'
 import { createLifecycle, type Readiness } from './lifecycle.ts'
 import type { Module } from './module.ts'
-import { docRoutes, type DocsOptions, type OpenApiInfo, openapi } from './openapi.ts'
+import { type DocsOptions, docRoutes, type OpenApiInfo, openapi } from './openapi.ts'
 
 /** One finished request, for logs and metrics. */
 export interface RequestInfo {
