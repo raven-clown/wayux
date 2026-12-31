@@ -234,6 +234,10 @@ event('keyed', z.array(z.string()), { key: 'length' })
 // @ts-expect-error text has no fields
 event('keyed', t.string(), { key: 'length' })
 
+t.string({ format: 'uri' })
+// @ts-expect-error not a format
+t.string({ format: 'url' })
+
 const app = createApp({ routes: [getUser, group('/v1', [create, plain]), feed, tenant] })
 const api = createClient<typeof app>('http://x')
 

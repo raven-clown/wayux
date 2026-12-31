@@ -5,6 +5,7 @@
 ### Added
 
 - Cookies can be partitioned for embedded pages: `c.cookie('chat', id, { sameSite: 'none', partitioned: true })`.
+- `t.string` checks URLs and IP addresses with the formats `uri`, `ipv4` and `ipv6`. `uri` needs a scheme and does not make a URL safe to call.
 
 ## 0.2.0
 
