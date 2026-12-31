@@ -1,4 +1,5 @@
 import { file } from './file.ts'
+import { type Format, matchesFormat } from './formats.ts'
 import {
   defineSchema,
   isRecord,
@@ -14,14 +15,6 @@ import {
 } from './schema.ts'
 import type { In, Out, SchemaLike, Shape, ShapeIn, ShapeOut } from './standard.ts'
 
-const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-const FORMATS = {
-  email: /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/,
-  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-  'date-time':
-    /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:(?:[0-5]\d|60)(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/,
-  date: /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/,
-} as const
 // Each digit can match in one place only, so a long wrong value is refused in one pass.
 const NUMERIC = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 
@@ -29,7 +22,8 @@ export interface StringOptions {
   min?: number
   max?: number
   pattern?: RegExp
-  format?: keyof typeof FORMATS
+  /** `uri` checks how a URL is written. It does not make the URL safe to call. */
+  format?: Format
 }
 export interface Range {
   min?: number
@@ -59,31 +53,6 @@ function string(options: StringOptions = {}): Schema<string> {
     if (pattern && !pattern.test(value)) return issue(v, 'has the wrong format')
     return value
   })
-}
-
-function matchesFormat(format: keyof typeof FORMATS, value: string): boolean {
-  if (!FORMATS[format].test(value)) return false
-  if (format !== 'date' && format !== 'date-time') return true
-  const day = Number(value.slice(8, 10))
-  if (day > 28 && day > daysInMonth(value)) return false
-  return format === 'date' || !value.startsWith('60', 17) || validLeapSecond(value)
-}
-
-function daysInMonth(value: string): number {
-  const month = Number(value.slice(5, 7))
-  if (month !== 2) return DAYS_IN_MONTH[month - 1]!
-  const year = Number(value.slice(0, 4))
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28
-}
-
-function validLeapSecond(value: string): boolean {
-  let utcMinutes = Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16))
-  if (!value.endsWith('Z')) {
-    const offset = Number(value.slice(-5, -3)) * 60 + Number(value.slice(-2))
-    utcMinutes += value.at(-6) === '-' ? offset : -offset
-  }
-  // A leap second falls in the last minute of the UTC day.
-  return (utcMinutes + 1) % 1440 === 0
 }
 
 function number(options: Range = {}): Schema<number> {

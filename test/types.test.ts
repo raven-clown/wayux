@@ -3,7 +3,17 @@
 import * as z from 'zod'
 import { kafkaBroker } from '../src/brokers/kafka/kafka.ts'
 import { createClient } from '../src/client/client.ts'
-import { bearer, createApp, event, group, middleware, redirect, route, t } from '../src/index.ts'
+import {
+  bearer,
+  createApp,
+  event,
+  group,
+  middleware,
+  redirect,
+  requestId,
+  route,
+  t,
+} from '../src/index.ts'
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
@@ -234,6 +244,10 @@ event('keyed', z.array(z.string()), { key: 'length' })
 // @ts-expect-error text has no fields
 event('keyed', t.string(), { key: 'length' })
 
+t.string({ format: 'uri' })
+// @ts-expect-error not a format
+t.string({ format: 'url' })
+
 const app = createApp({ routes: [getUser, group('/v1', [create, plain]), feed, tenant] })
 const api = createClient<typeof app>('http://x')
 
@@ -284,4 +298,24 @@ export function kafkaOptions() {
   kafkaBroker('a:9092', { sasl: { mechanism: 'MD5', ...login } })
   // @ts-expect-error the password is required
   kafkaBroker('a:9092', { sasl: { mechanism: 'PLAIN', username: 'a' } })
+}
+
+export function docsOptions() {
+  createApp({ docs: { title: 'Orders', version: '1', path: '/api/reference' } })
+  // @ts-expect-error the docs path must be a string
+  createApp({ docs: { title: 'Orders', version: '1', path: 42 } })
+}
+
+export function requestIdTypes() {
+  const ids = requestId()
+  const withId = route
+    .with(ids)
+    .get('/request-id', (c) => same<Equal<typeof c.requestId, string>>())
+  createApp({ use: [ids], routes: [withId] })
+  const correlationIds = requestId({ header: 'x-correlation-id' })
+  route
+    .with(correlationIds)
+    .get('/correlation-id', (c) => same<Equal<typeof c.requestId, string>>())
+  // @ts-expect-error the header name is text
+  requestId({ header: 1 })
 }
