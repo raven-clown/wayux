@@ -3,7 +3,7 @@ import type { AddressInfo, Socket } from 'node:net'
 import { Readable } from 'node:stream'
 import type { App } from '../app/app.ts'
 import { isPromise } from '../base/promise.ts'
-import type { Reply, Source } from '../http/context.ts'
+import type { Context, Reply, Source } from '../http/context.ts'
 import { Fail, tooLarge } from '../http/errors.ts'
 import { problemReply } from '../http/reply.ts'
 import { discard, isEmpty, join } from '../http/web.ts'
@@ -21,6 +21,7 @@ class NodeSource implements Source {
   #request: Request | undefined
   #abort: AbortController | undefined
 
+  _context: Context | undefined = undefined
   readonly target: string
 
   constructor(input: IncomingMessage, output: ServerResponse, target: string) {
@@ -186,12 +187,19 @@ export const toNodeHandler =
       try {
         send(reply, input, out, isDraining())
       } catch (error) {
-        const instead = app._unsendable(error, source, reply)
+        replace(reply, error)
+      }
+    }
+    const replace = (refused: Reply, error: unknown) => {
+      try {
+        const instead = app._unsendable(error, source, refused)
         if (out.headersSent) return void out.destroy()
         // Inside Express, Node may have kept part of the reply it refused.
-        for (const name of Object.keys(reply.headers)) out.removeHeader(name)
+        for (const name of Object.keys(refused.headers ?? {})) out.removeHeader(name)
         out.statusMessage = ''
         send(instead, input, out, isDraining())
+      } catch {
+        out.destroy()
       }
     }
     const reply = app.handle(source)

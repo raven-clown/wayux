@@ -7,7 +7,7 @@ import { Context, type Reply, type Source } from '../http/context.ts'
 import { Fail, internalError } from '../http/errors.ts'
 import type { AnyMiddleware } from '../http/middleware.ts'
 import { cleanPath, isUnclear, isUnusual } from '../http/path.ts'
-import { finish, problemReply } from '../http/reply.ts'
+import { dropAnswerHeaders, finish, keepHeaders, problemReply } from '../http/reply.ts'
 import { flatten, type RouteItem, type RouteOf } from '../http/route.ts'
 import type { AnyRoute } from '../http/route-types.ts'
 import { Router } from '../http/router.ts'
@@ -110,21 +110,32 @@ export function createApp<
     }
   }
 
-  const recover = (c: Context, error: unknown): Maybe<Reply> => {
-    if (!(error instanceof Fail)) report(error, c)
-    const fail = error instanceof Fail ? error : internalError()
-    if (c._headers) dropAnswerHeaders(c._headers, fail)
-    // `finish` forgets its hooks, so a failing hook gets here once at most.
-    try {
-      const done = finish(c, problemReply(fail))
-      return isPromise(done) ? done.catch((e) => recover(c, e)) : done
-    } catch (e) {
-      return recover(c, e)
+  const toFail = (error: unknown, c: Context): Fail => {
+    if (error instanceof Fail) return error
+    report(error, c)
+    return internalError()
+  }
+
+  const recover = (c: Context, first: unknown): Maybe<Reply> => {
+    let error = first
+    // Each hook runs once at most and none is added once they began, so this ends.
+    while (true) {
+      const fail = toFail(error, c)
+      if (c._headers) dropAnswerHeaders(c._headers, fail)
+      try {
+        const done = finish(c, problemReply(fail))
+        return isPromise(done) ? done.catch((e) => recover(c, e)) : done
+      } catch (e) {
+        error = e
+      }
     }
   }
 
   const handle = (source: Source, path?: string): Maybe<Reply> => {
     const c = new Context(source, path, usual)
+    try {
+      source._context = c
+    } catch {} // a wrapper around `handle` may have frozen it
     if (!watch.request.length) return respond(c)
     const start = performance.now()
     const done = (reply: Reply) => {
@@ -136,10 +147,17 @@ export function createApp<
   }
 
   // A reply the runtime refuses, such as a status of 99 or a header an after hook broke.
-  const unsendable = (error: unknown, source: Source, { body }: Reply): Reply => {
-    if (body instanceof ReadableStream) discard(body)
-    report(error, new Context(source))
-    return problemReply(internalError())
+  const unsendable = (error: unknown, source: Source, refused: Reply): Reply => {
+    if (refused.body instanceof ReadableStream) discard(refused.body)
+    const c = source._context ?? new Context(source)
+    c._headers = null
+    report(error, c)
+    keepHeaders(c, refused)
+    const fail = internalError()
+    dropAnswerHeaders(c._headers!, fail)
+    const reply = problemReply(fail)
+    Object.assign(reply.headers, c._headers)
+    return reply
   }
 
   const createFetch = (isBun: boolean, path?: string) => (request: Request) => {
@@ -169,28 +187,6 @@ export function createApp<
     ...lifecycle,
     _watch: watch,
   }
-}
-
-const ANSWER_HEADERS = [
-  'content-type',
-  'content-length',
-  'content-encoding',
-  'content-disposition',
-  'content-language',
-  'content-range',
-  'etag',
-  'last-modified',
-  'expires',
-]
-
-/** These described the answer that failed, not the error sent in its place. */
-function dropAnswerHeaders(headers: Reply['headers'], { status }: Fail) {
-  const range = headers['content-range']
-  for (const name of ANSWER_HEADERS) delete headers[name]
-  // A 416 uses it to say how long the whole thing is.
-  if (range && status === 416) headers['content-range'] = range
-  // A declared error may be cached on purpose. A crash never is.
-  if (status === 500 && headers['cache-control']) headers['cache-control'] = 'no-store'
 }
 
 /** Groups a module's routes under its name in the docs. */

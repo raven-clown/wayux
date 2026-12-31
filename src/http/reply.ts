@@ -1,6 +1,6 @@
 import { isPromise, type Maybe } from '../base/promise.ts'
 import { describe, type Schema, toSchema, validation } from '../schema/schema.ts'
-import type { Context, Reply } from './context.ts'
+import { type Context, HEADER_NAME, isSendable, type Reply } from './context.ts'
 import { type Fail, toProblem } from './errors.ts'
 import type { RouteOptions } from './route-types.ts'
 import { isStream, streamReply } from './stream.ts'
@@ -57,25 +57,88 @@ export function fromResponse(response: Response): Reply {
 
 /** Adds headers from `c.set`, then runs the `after` hooks, newest first. */
 export function finish(c: Context, reply: Reply): Maybe<Reply> {
-  if (c._headers) addHeaders(reply, c._headers)
+  if (c._headers) addHeaders(reply.headers, c._headers)
   const hooks = c._after
-  // Cleared first, so a failing hook cannot make this run twice.
+  c._sent = c._headers
   c._headers = null
   c._after = null
   if (!hooks) return reply
 
+  const fail = (i: number, error: unknown): never => {
+    // The error reply gets the hooks that did not run yet, so none runs twice.
+    hooks.length = i
+    c._after = hooks
+    keepHeaders(c, reply)
+    throw error
+  }
   const runFrom = (start: number): Maybe<Reply> => {
     for (let i = start; i >= 0; i--) {
-      const result = hooks[i]!(reply)
-      if (isPromise(result)) return result.then(() => runFrom(i - 1))
+      let result: Maybe<void>
+      try {
+        result = hooks[i]!(reply)
+      } catch (error) {
+        return fail(i, error)
+      }
+      if (isPromise(result)) {
+        return result.then(
+          () => runFrom(i - 1),
+          (error) => fail(i, error),
+        )
+      }
     }
     return reply
   }
   return runFrom(hooks.length - 1)
 }
 
-function addHeaders(reply: Reply, headers: Reply['headers']) {
-  const cookies = [...(reply.headers['set-cookie'] ?? []), ...(headers['set-cookie'] ?? [])]
-  Object.assign(reply.headers, headers)
-  if (cookies.length) reply.headers['set-cookie'] = cookies
+/**
+ * Moves what the app set with `c.set` from a reply that failed to the error sent in its place,
+ * as the hooks left it, and what it set since. A cache needs `vary` on any reply.
+ */
+export function keepHeaders(c: Context, { headers }: Reply): void {
+  const { 'set-cookie': cookies = [], ...sent } = c._sent ?? {}
+  const all: Reply['headers'] = {}
+  for (const name of Object.keys(sent)) all[name] = headers?.[name] ?? []
+  const last = [headers?.['set-cookie']].flat()
+  all['set-cookie'] = [...cookies].filter((cookie) => last.includes(cookie))
+  if (c._headers) addHeaders(all, c._headers)
+  all.vary = [headers?.vary ?? [], c._headers?.vary ?? []].flat()
+
+  // Only what every runtime sends. The error must not be refused as well.
+  c._headers = {}
+  for (const [name, value] of Object.entries(all)) {
+    const good = [value].flat().filter(isSendable)
+    if (!good.length || !HEADER_NAME.test(name)) continue
+    c._headers[name] = name === 'set-cookie' ? good : good.join(', ')
+  }
+}
+
+const ANSWER_HEADERS = [
+  'content-type',
+  'content-length',
+  'content-encoding',
+  'content-disposition',
+  'content-language',
+  'content-range',
+  'transfer-encoding',
+  'trailer',
+  'etag',
+  'last-modified',
+  'expires',
+]
+
+/** These described the answer that failed, not the error sent in its place. */
+export function dropAnswerHeaders(headers: Reply['headers'], { status }: Fail) {
+  const range = headers['content-range']
+  for (const name of ANSWER_HEADERS) delete headers[name]
+  // A 416 uses it to say how long the whole thing is.
+  if (range && status === 416) headers['content-range'] = range
+  // A declared error may be cached on purpose. A crash never is.
+  if (status === 500 && headers['cache-control']) headers['cache-control'] = 'no-store'
+}
+
+function addHeaders(to: Reply['headers'], headers: Reply['headers']) {
+  const cookies = [...(to['set-cookie'] ?? []), ...(headers['set-cookie'] ?? [])]
+  Object.assign(to, headers)
+  if (cookies.length) to['set-cookie'] = cookies
 }
