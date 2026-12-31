@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- A 500 that replaces a reply at the last moment keeps the headers your middleware set, such as the id of `requestId()` and those of `cors()`. They were lost when an `after` hook failed or the runtime refused the reply, for example because of a status of 99. When a hook fails, the hooks that did not run yet now run for the 500 as well. For a refused reply, `onError` gets the context of the request, with its `requestId`, and a header it sets there reaches the client.
+- A 500 that replaces a reply at the last moment keeps the headers set with `c.set`, such as the id of `requestId()` and those of `cors()`. They were lost when an `after` hook failed or the runtime refused the reply, for example because of a status of 99. When a hook fails, the hooks that did not run yet now run for the 500 as well. `c.after` does nothing once the hooks began to run, so use `c.set` in `onError`. For a refused reply, `onError` gets the context of the request, with its `requestId`, and a header it sets there reaches the client.
 
 ## 0.2.1
 

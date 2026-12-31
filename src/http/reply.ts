@@ -4,7 +4,7 @@ import { type Context, HEADER_NAME, isSendable, type Reply } from './context.ts'
 import { type Fail, toProblem } from './errors.ts'
 import type { RouteOptions } from './route-types.ts'
 import { isStream, streamReply } from './stream.ts'
-import { discard, isBodyless, PLAIN_TEXT } from './web.ts'
+import { isBodyless, PLAIN_TEXT } from './web.ts'
 
 /** Tells the app about an error the client must not see. */
 export type Report = (error: unknown, c: Context) => void
@@ -66,8 +66,9 @@ export function finish(c: Context, reply: Reply): Maybe<Reply> {
 
   const fail = (i: number, error: unknown): never => {
     // The error reply gets the hooks that did not run yet, so none runs twice.
-    c._after = hooks.slice(0, i)
-    giveUp(c, reply)
+    hooks.length = i
+    c._after = hooks
+    keepHeaders(c, reply)
     throw error
   }
   const runFrom = (start: number): Maybe<Reply> => {
@@ -91,11 +92,10 @@ export function finish(c: Context, reply: Reply): Maybe<Reply> {
 }
 
 /**
- * Closes a reply that failed. The error sent in its place gets what the app set with `c.set`,
+ * Moves what the app set with `c.set` from a reply that failed to the error sent in its place,
  * as the hooks left it, and what it set since. A cache needs `vary` on any reply.
  */
-export function giveUp(c: Context, { headers, body }: Reply): void {
-  if (body instanceof ReadableStream) discard(body)
+export function keepHeaders(c: Context, { headers }: Reply): void {
   const { 'set-cookie': cookies = [], ...sent } = c._sent ?? {}
   const all: Reply['headers'] = {}
   for (const name of Object.keys(sent)) all[name] = headers?.[name] ?? []

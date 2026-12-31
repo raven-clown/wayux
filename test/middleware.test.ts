@@ -106,7 +106,6 @@ test('a hook that fails leaves the headers and the older hooks to the 500', asyn
   const origin = 'https://shop.example'
   const ids = requestId()
   const runs: string[] = []
-  const closed: string[] = []
   const counted = middleware((c) => {
     c.after(() => void runs.push('older'))
   })
@@ -142,7 +141,7 @@ test('a hook that fails leaves the headers and the older hooks to the 500', asyn
           route.get('/', (c) => {
             c.set('x-request-id', 'route-set')
             c.set('etag', '"v1"')
-            return new Response(new ReadableStream({ cancel: () => void closed.push('stream') }))
+            return 'x'
           }),
         ],
       })
@@ -156,7 +155,6 @@ test('a hook that fails leaves the headers and the older hooks to the 500', asyn
       assert.deepEqual(runs, ['failing', 'older'])
     }
   }
-  assert.equal(closed.length, 4)
 })
 
 test('a reply the runtime refuses still gives its id to the 500 and to onError', async () => {
@@ -388,6 +386,78 @@ test('a refused reply never stops a Node server, however odd it is', async () =>
     } finally {
       server.close()
     }
+  }
+})
+
+test('a failing hook on a route that sends the request body back gives a 500', async () => {
+  const app = createApp({
+    ...quiet,
+    routes: [
+      route.post('/', (c) => {
+        c.after(async () => {
+          await 1
+          throw new Error('hook')
+        })
+        return new Response(c.req.body)
+      }),
+    ],
+  })
+  const server = await serve(app, { port: 0, hostname: '127.0.0.1', signals: false })
+  try {
+    for (let i = 0; i < 2; i++) {
+      const reply = await fetch(server.url, { method: 'POST', body: 'hello' })
+      assert.equal(reply.status, 500)
+      assert.equal((await reply.json()).code, 'internal')
+    }
+  } finally {
+    await server.close()
+  }
+})
+
+test('any number of failing hooks still ends in one 500', async () => {
+  let runs = 0
+  const app = createApp({
+    ...quiet,
+    routes: [
+      route.get('/', (c) => {
+        for (let i = 0; i < 20_000; i++) {
+          c.after(() => {
+            runs++
+            throw new Error('hook')
+          })
+        }
+        return 'x'
+      }),
+    ],
+  })
+  assert.equal((await http(app, '/')).status, 500)
+  assert.equal(runs, 20_000)
+})
+
+test('an onError that adds failing hooks runs them once, and the 500 still goes out', async () => {
+  for (const isAsync of [false, true]) {
+    let added = 0
+    let runs = 0
+    const app = createApp({
+      onError: (_, c) => {
+        // Only a limit for this test, so it fails where it would go on for ever.
+        if (++added > 50) return
+        ;(c as Context).after(() => {
+          runs++
+          if (isAsync) return Promise.reject(new Error('hook'))
+          throw new Error('hook')
+        })
+      },
+      routes: [
+        route.get('/', () => {
+          throw new Error('x')
+        }),
+      ],
+    })
+    const reply = await http(app, '/')
+    assert.equal(reply.status, 500)
+    assert.equal((await reply.json()).code, 'internal')
+    assert.deepEqual([runs, added], [1, 2])
   }
 })
 

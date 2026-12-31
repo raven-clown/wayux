@@ -56,8 +56,8 @@ export class Context {
   /** @internal */ _source: Source
   /** @internal */ _errors: ErrorMap = NO_ERRORS
   /** @internal */ _headers: Record<string, HeaderValue> | null = null
-  /** @internal Those the reply already has. */
-  _sent: Record<string, HeaderValue> | null = null
+  /** @internal Those the reply already has. Undefined until the hooks begin. */
+  _sent: Record<string, HeaderValue> | null | undefined = undefined
   /** @internal */ _after: AfterHook[] | null = null
   /** @internal */ _trace: string | undefined = undefined
 
@@ -129,6 +129,8 @@ export class Context {
 
   /** Runs when the reply is ready, errors included. The last one added runs first. */
   after(hook: AfterHook): void {
+    // Too late once the hooks began. Failing hooks that add more would never end.
+    if (this._sent !== undefined) return
     this._after ??= []
     this._after.push(hook)
   }
