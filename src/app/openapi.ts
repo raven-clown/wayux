@@ -176,7 +176,9 @@ export function docRoutes(routes: readonly AnyRoute[], info: DocsOptions): AnyRo
     throw new Error('docs.path must be an absolute, fixed URL path')
   }
   const base = page.replace(/\/$/, '')
-  const documentPath = info.path === undefined ? '/openapi.json' : `${base}/openapi.json`
+  const documentPath = (
+    info.path === undefined ? '/openapi.json' : `${base}/openapi.json`
+  ) as `/${string}`
   // Resolve against the browser's URL so a reverse proxy's prefix is retained.
   const relative =
     info.path === undefined || page.endsWith('/')
@@ -194,7 +196,7 @@ export function docRoutes(routes: readonly AnyRoute[], info: DocsOptions): AnyRo
       json ??= JSON.stringify(openapi(routes, info))
       return new Response(json, { headers: { 'content-type': 'application/json' } })
     }),
-    route.get(page, () => new Response(html, { headers })),
+    route.get(page as `/${string}`, () => new Response(html, { headers })),
   ]
 }
 
