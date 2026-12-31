@@ -88,3 +88,44 @@ test('openapi leaves out a pattern whose flags it cannot say', () => {
   assert.equal(patternOf(/^abc$/), '^abc$')
   assert.equal(patternOf(/^abc$/dgu), '^abc$')
 })
+
+test('default docs use a relative URL for the OpenAPI document', async () => {
+  const app = createApp({ routes: [], docs: { title: 'Orders', version: '1.0.0' } })
+  const page = await http(app, '/docs')
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-type') ?? '', /text\/html/)
+  const dataUrl = /data-url="([^"]+)"/.exec(await page.text())?.[1]
+  assert.equal(dataUrl, 'openapi.json')
+  assert.equal(new URL(dataUrl!, 'http://example.test/proxy/docs').pathname, '/proxy/openapi.json')
+  const spec = await http(app, '/openapi.json')
+  assert.equal(spec.status, 200)
+  assert.equal((await spec.json()).openapi, '3.1.0')
+})
+
+test('custom docs serve the reference and a relative OpenAPI document', async () => {
+  const docs = { title: 'Orders', version: '1.0.0', path: '/api/reference' }
+  const app = createApp({ routes: [], docs })
+  const page = await http(app, '/api/reference')
+  assert.equal(page.status, 200)
+  const dataUrl = /data-url="([^"]+)"/.exec(await page.text())?.[1]
+  assert.equal(dataUrl, 'reference/openapi.json')
+  assert.equal(
+    new URL(dataUrl!, 'http://example.test/proxy/api/reference').pathname,
+    '/proxy/api/reference/openapi.json',
+  )
+  const spec = await http(app, '/api/reference/openapi.json')
+  assert.equal(spec.status, 200)
+  assert.equal((await spec.json()).openapi, '3.1.0')
+  assert.equal((await http(app, '/docs')).status, 404)
+  assert.equal((await http(app, '/openapi.json')).status, 404)
+})
+
+test('docs routes cannot duplicate application routes', () => {
+  const docs = { title: 'Orders', version: '1.0.0', path: '/api/reference' }
+  for (const path of ['/api/reference', '/api/reference/openapi.json']) {
+    assert.throws(
+      () => createApp({ routes: [route.get(path, () => 'existing')], docs }),
+      /defined twice/,
+    )
+  }
+})
