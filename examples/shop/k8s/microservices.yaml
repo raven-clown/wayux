@@ -27,7 +27,12 @@ spec:
             { httpGet: { path: /livez, port: admin }, periodSeconds: 1, failureThreshold: 30 }
           livenessProbe: { httpGet: { path: /livez, port: admin }, periodSeconds: 10 }
           readinessProbe:
-            { httpGet: { path: /readyz, port: admin }, periodSeconds: 2, failureThreshold: 1 }
+            {
+              httpGet: { path: /readyz, port: admin },
+              periodSeconds: 2,
+              timeoutSeconds: 3, # longer than readyTimeout (2 s), so the answer names the slow module
+              failureThreshold: 1,
+            }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 256Mi } }
           securityContext:
             {
@@ -70,7 +75,12 @@ spec:
             { httpGet: { path: /livez, port: admin }, periodSeconds: 1, failureThreshold: 30 }
           livenessProbe: { httpGet: { path: /livez, port: admin }, periodSeconds: 10 }
           readinessProbe:
-            { httpGet: { path: /readyz, port: admin }, periodSeconds: 2, failureThreshold: 1 }
+            {
+              httpGet: { path: /readyz, port: admin },
+              periodSeconds: 2,
+              timeoutSeconds: 3, # longer than readyTimeout (2 s), so the answer names the slow module
+              failureThreshold: 1,
+            }
           resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 256Mi } }
           securityContext:
             {
