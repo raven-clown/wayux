@@ -14,7 +14,7 @@ import { Router } from '../http/router.ts'
 import { bunFetch, discard, isPlainText, toResponse, WebSource } from '../http/web.ts'
 import { createLifecycle, type Readiness } from './lifecycle.ts'
 import type { Module } from './module.ts'
-import { docRoutes, type OpenApiInfo, openapi } from './openapi.ts'
+import { type DocsOptions, docRoutes, type OpenApiInfo, openapi } from './openapi.ts'
 
 /** One finished request, for logs and metrics. */
 export interface RequestInfo {
@@ -37,8 +37,8 @@ export interface AppOptions<R extends readonly RouteItem[], M extends readonly M
   readonly use?: readonly AnyMiddleware[]
   /** Largest accepted body in bytes. Default: 1 MB. */
   readonly bodyLimit?: number
-  /** Serves `/openapi.json` and a reference page at `/docs`. */
-  readonly docs?: OpenApiInfo | false
+  /** Serves the reference page and OpenAPI document. Defaults to `/docs` and `/openapi.json`. */
+  readonly docs?: DocsOptions | false
   /** Gets unexpected errors. Clients only see a plain 500. Default: console.error. */
   readonly onError?: (error: unknown, source: Context | EventInfo) => void
   /** Called after every request. */
