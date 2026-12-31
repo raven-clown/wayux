@@ -1,5 +1,5 @@
 import type { Maybe } from '../base/promise.ts'
-import type { Reply, Source } from './context.ts'
+import type { Context, Reply, Source } from './context.ts'
 import { tooLarge } from './errors.ts'
 
 /** Reads a standard Request. Used by Bun, Deno, Workers and tests. */
@@ -7,6 +7,7 @@ export class WebSource implements Source {
   readonly request: Request
   readonly method: string
   readonly ip = undefined
+  _context: Context | undefined = undefined
 
   constructor(request: Request) {
     this.request = request

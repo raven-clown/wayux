@@ -1,3 +1,4 @@
+import { HEADER_NAME } from './context.ts'
 import { middleware } from './middleware.ts'
 
 export interface RequestIdOptions {
@@ -7,7 +8,6 @@ export interface RequestIdOptions {
 
 /** Visible ASCII only, so an incoming id cannot write its own lines into your logs. */
 const ID = /^[\x21-\x7e]{1,128}$/
-const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 
 const isUsable = (id: unknown): id is string => typeof id === 'string' && ID.test(id)
 

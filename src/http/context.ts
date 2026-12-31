@@ -26,11 +26,17 @@ export interface Source {
   readonly ip: string | undefined
   header(name: string): string | null
   bytes(limit: number): Promise<Uint8Array>
+  /** @internal Set by the app, for a reply the runtime refuses. */
+  _context?: Context | undefined
 }
 
 const NO_ERRORS: ErrorMap = {}
 /** Line breaks would start a new header. Text above U+00FF has no bytes in a header. */
 const UNSENDABLE = /[^\t\x20-\x7e\x80-\xff]/
+export const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
+
+export const isSendable = (value: unknown): value is string =>
+  typeof value === 'string' && !UNSENDABLE.test(value)
 
 // Every field is set up front, so V8 keeps one fast shape for all requests.
 export class Context {
@@ -50,6 +56,8 @@ export class Context {
   /** @internal */ _source: Source
   /** @internal */ _errors: ErrorMap = NO_ERRORS
   /** @internal */ _headers: Record<string, HeaderValue> | null = null
+  /** @internal Those the reply already has. */
+  _sent: Record<string, HeaderValue> | null = null
   /** @internal */ _after: AfterHook[] | null = null
   /** @internal */ _trace: string | undefined = undefined
 
