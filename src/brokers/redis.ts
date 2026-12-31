@@ -1,5 +1,6 @@
 import { sleep } from '../base/promise.ts'
 import { type Broker, type MessageHandler, refuseTransaction, type Stop } from '../events/broker.ts'
+import { createAcks } from './acks.ts'
 
 /** The part of an `ioredis` client this needs. */
 export interface RedisLike {
@@ -20,6 +21,8 @@ export interface RedisBrokerOptions {
 const PING_TIMEOUT = 1_000
 const MAX_BLOCK = 1_000
 const RECONNECT_DELAY = 500
+/** After a crash, no more than these run twice, plus what was running. */
+const MAX_UNACKED = 1_000
 
 /**
  * Durable events on Redis Streams, Redis 6.2 or newer: `redisBroker(new Redis(url))`.
@@ -74,12 +77,13 @@ async function readStream(
 ): Promise<Stop> {
   const me = crypto.randomUUID()
   const running = new Map<string, Promise<void>>()
+  const acks = createAcks((ids) => redis.call('XACK', key, group, ...ids))
   let isOpen = true
   let lastRescue = 0
 
   const start = (id: string, message: string, deliveries: number) => {
     const job = handle(message, deliveries)
-      .then(() => redis.call('XACK', key, group, id))
+      .then(() => acks.add(id))
       .catch(() => {}) // not acknowledged, so it comes back after `takeover`
       .finally(() => running.delete(id))
     running.set(id, job)
@@ -99,7 +103,7 @@ async function readStream(
     const args = [key, group, 'IDLE', takeover, '-', '+', count]
     const stuck: [string, string, number, number][] = await redis.call('XPENDING', ...args)
     for (const [id, , , deliveries] of stuck) {
-      if (running.has(id)) continue
+      if (running.has(id) || acks.waiting.has(id)) continue
       const [entry]: (Entry | null)[] = await redis.call('XCLAIM', key, group, me, takeover, id)
       if (entry) start(id, entry[1][1]!, Number(deliveries) + 1)
     }
@@ -108,6 +112,7 @@ async function readStream(
   const readOnce = async () => {
     const room = concurrency - running.size
     if (room <= 0) return Promise.race(running.values())
+    if (acks.waiting.size >= MAX_UNACKED) return acks.settle()
     if (Date.now() - lastRescue > takeover / 2) return rescue(room)
     return readNew(room)
   }
@@ -128,8 +133,8 @@ async function readStream(
   await createGroup(redis, key, group)
   // Claiming our own work again tells the group that it is still alive.
   const heartbeat = setInterval(() => {
-    if (!running.size) return
-    redis.call('XCLAIM', key, group, me, 0, ...running.keys(), 'JUSTID').catch(() => {})
+    const ids = [...running.keys(), ...acks.waiting]
+    if (ids.length) redis.call('XCLAIM', key, group, me, 0, ...ids, 'JUSTID').catch(() => {})
   }, takeover / 3)
   const loopDone = loop()
 
@@ -137,6 +142,7 @@ async function readStream(
     isOpen = false
     await loopDone
     await Promise.all(running.values())
+    await acks.stop()
     clearInterval(heartbeat)
   }
 }

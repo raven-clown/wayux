@@ -52,6 +52,35 @@ bash run.sh bun wayu elysia1 elysia2 hono
 
 The server gets core 0 and `wrk` gets core 1, with 64 connections. On a processor with two threads per core, those two are often the same core. Then pick others: `APP_CORE=2 LOAD_CORE=4 bash run.sh ...`. `profile.sh` takes them too. `lscpu -e` shows which belong together. Each framework runs 3 times. Use the middle number. Runs can differ by 10%, so read close numbers as a tie.
 
+## Events per second
+
+```sh
+npm run build
+KAFKA_SERVERS=127.0.0.1:19092 node benchmarks/events.mjs kafka
+REDIS_URL=redis://127.0.0.1:6379 node benchmarks/events.mjs redis
+HOLD=100 REDIS_URL=redis://127.0.0.1:6379 node benchmarks/events.mjs redis
+```
+
+It sends 100,000 events of 1 KB with 100 keys, 500 at once, and then handles them. The other program is a small one on the same client library that gives the same guarantees: it waits for the broker on `publish`, and marks an event as done only after its handler. `HOLD` is the `concurrency` of the consumer on Redis, and the number of events the small program reads at once. The default is 10. Each run is a process of its own, and the middle one of three counts.
+
+Thousands of events per second on 31 December 2026, with Node 26.15 in Docker on a Core i7-14700, Kafka 4.2.2 and Redis 8.12:
+
+| | Wayu | Client alone | Difference |
+|---|--:|--:|--:|
+| Kafka, publish | 91 | 264 | -65% |
+| Kafka, handle | 176 | 251 | -30% |
+| Redis, publish | 62 | 116 | -46% |
+| Redis, handle, 10 at once | 53 | 53 | 0% |
+| Redis, handle, 100 at once | 164 | 193 | -15% |
+
+Our goal is at most 20% behind. Publishing misses it on both, and so does handling on Kafka. The clients need only 4 to 9 microseconds for an event, and Wayu adds about 7 to publish one and 2 to handle it:
+
+- `publish` checks the data, writes it as JSON, reads that back and checks it again. So an event that its consumer could not read never leaves. This is about half of the time.
+- Each event gets an id, a time and a trace, in an envelope that other systems can read. That makes a message of 1 KB about 30% larger.
+- A consumer checks the data again, because other programs can send events too.
+
+The small program does none of this. A handler that asks a database one question takes far longer than all of it. On Windows and macOS, Docker makes the way to the broker slower, so the numbers are lower and closer together.
+
 ## Where the time goes
 
 ```sh
@@ -76,4 +105,5 @@ node gen.mjs 300
 | `post.lua` | The POST body for `wrk` |
 | `overhead.mjs`, `compare.mjs` | Time per request, for one build or for two |
 | `run.sh`, `table.mjs` | Requests per second, and a table of them: `bash run.sh node wayu fastify \| node ../table.mjs` |
+| `events.mjs` | Events per second on Kafka and Redis |
 | `gen.mjs` | Makes typed apps with many routes, for type check time |

@@ -39,6 +39,8 @@ export function createPublisher(client: BaseOptions): Publisher {
   const sending = new Map<string, Promise<void>>()
 
   const sendAll = async (topic: string, queue: Outgoing[]) => {
+    // Or the first of many that are published at once would leave alone.
+    await new Promise((resolve) => setImmediate(resolve))
     while (queue.length) await sendBatch(queue.splice(0, countBatch(queue)))
     sending.delete(topic)
   }

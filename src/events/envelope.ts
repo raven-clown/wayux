@@ -72,25 +72,31 @@ export interface Opened {
 
 /** Never throws. A broken message gets a new id, for the error report and its dead letter. */
 export function open(type: EventType, message: string): Opened {
-  let info: EventInfo = {
-    id: crypto.randomUUID(),
-    name: type.name,
-    time: '',
-    attempt: 1,
-    traceparent: nextSpan(undefined),
-  }
-  let options = toOptions(info.id, undefined)
+  let opened: Opened | undefined
   try {
-    const { time, traceparent, data, ...envelope } = JSON.parse(message) as Envelope
+    const { time, traceparent, data, partitionkey, ...envelope } = JSON.parse(message) as Envelope
     const id = readId(envelope.id)
-    info = { ...info, id: id ?? info.id, time, traceparent: nextSpan(traceparent) }
-    options = toOptions(info.id, toText(envelope.partitionkey))
+    opened = toOpened(type, { id, time, traceparent, key: toText(partitionkey) })
     // A new id on every delivery would let handlers repeat work that is done.
     if (!id) throw new TypeError(`Event "${type.name}" arrived without a usable "id"`)
-    return { info, options, data: checkEvent(type, data) }
+    opened.data = checkEvent(type, data)
+    return opened
   } catch (error) {
-    return { info, options, error }
+    return { ...(opened ?? toOpened(type, {})), error }
   }
+}
+
+interface Head {
+  id?: string | undefined
+  time?: string
+  traceparent?: string
+  key?: string | undefined
+}
+
+function toOpened({ name }: EventType, head: Head): Opened {
+  const { id = crypto.randomUUID(), time = '', traceparent, key } = head
+  const info = { id, name, time, attempt: 1, traceparent: nextSpan(traceparent) }
+  return { info, options: toOptions(id, key) }
 }
 
 /** JSON rounds large numbers, so two events could get the same id. */

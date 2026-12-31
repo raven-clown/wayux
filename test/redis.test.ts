@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Redis } from 'ioredis'
-import { redisBroker } from '../src/brokers/redis.ts'
+import { type RedisLike, redisBroker } from '../src/brokers/redis.ts'
 import { createApp, createBus, defineModule, on } from '../src/index.ts'
 import { contract, Placed } from './support/contract.ts'
 import { until } from './support/until.ts'
@@ -88,4 +88,63 @@ test('Redis: any takeover time works, also an odd one', { skip: !url }, async (t
   await app.start()
   await bus.publish(Placed, { id: 1 })
   await until(() => seen.length === 1, 2000)
+})
+
+/** A client whose `XACK` does what the test says. */
+function withAck(redis: RedisLike, ack: (send: () => Promise<unknown>) => Promise<unknown>) {
+  return {
+    call: (command, ...args) => {
+      const send = () => redis.call(command, ...args)
+      return command === 'XACK' ? ack(send) : send()
+    },
+    duplicate: () => redis.duplicate(),
+    disconnect: () => redis.disconnect(),
+  } satisfies RedisLike
+}
+
+test('Redis: the next events do not wait for the XACK, and what is done shares one', {
+  skip: !url,
+}, async (t) => {
+  const redis = new Redis(url!)
+  await redis.flushall()
+  let requests = 0
+  const client = withAck(redis, async (send) => {
+    requests++
+    await new Promise((r) => setTimeout(r, 100))
+    return send()
+  })
+  const broker = redisBroker(client)
+  t.after(() => broker.close())
+  for (let n = 0; n < 200; n++) await broker.publish('work', `${n}`, { id: `${n}` })
+  let seen = 0
+  const start = Date.now()
+  const stop = await broker.subscribe('work', 'g', 10, async () => {
+    seen++
+  })
+  await until(() => seen === 200)
+  assert.ok(Date.now() - start < 1_000, `took ${Date.now() - start} ms`)
+  await stop()
+  assert.ok(requests < 20, `${requests} requests`)
+  assert.equal((await redis.xpending('events:work', 'g'))[0], 0)
+})
+
+test('Redis: an XACK that fails is tried again, and the event does not run twice', {
+  skip: !url,
+}, async (t) => {
+  const redis = new Redis(url!)
+  await redis.flushall()
+  let tries = 0
+  const client = withAck(redis, (send) =>
+    ++tries < 3 ? Promise.reject(new Error('no connection')) : send(),
+  )
+  const broker = redisBroker(client, { takeover: 150 })
+  t.after(() => broker.close())
+  await broker.publish('work', 'x', { id: '1' })
+  let seen = 0
+  const stop = await broker.subscribe('work', 'g', 10, async () => {
+    seen++
+  })
+  await until(async () => tries === 3 && (await redis.xpending('events:work', 'g'))[0] === 0)
+  assert.equal(seen, 1)
+  await stop()
 })
