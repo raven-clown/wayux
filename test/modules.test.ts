@@ -84,13 +84,29 @@ test('a check that hangs is not ready, and the others keep their result', async 
   assert.deepEqual(await app.ready(), hanging)
   assert.equal(calls, 1, 'a check that still runs is not started again')
 
-  const next = app.ready()
+  const late = app.ready()
   finish(true)
-  assert.equal((await next).checks.db, true)
+  assert.equal((await late).checks.db, false, 'its time was over before this probe')
+  await new Promise((resolve) => setImmediate(resolve))
   const again = app.ready()
   assert.equal(calls, 2, 'a check that ended is started again')
   finish(true)
-  await again
+  assert.equal((await again).checks.db, true)
+})
+
+test('a check that is always too slow does not go in and out of ready', async () => {
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const db = defineModule('db', { readyTimeout: 40, ready: () => wait(60) })
+  const app = createApp({ modules: [db] })
+  const probes: Promise<{ ok: boolean }>[] = []
+  for (let i = 0; i < 6; i++) {
+    probes.push(app.ready())
+    await wait(40)
+  }
+  assert.deepEqual(
+    (await Promise.all(probes)).map(({ ok }) => ok),
+    Array(6).fill(false),
+  )
 })
 
 test('a broker that hangs is not ready after 2 seconds', async () => {
@@ -131,6 +147,6 @@ test('a check that fails after the limit is quiet, and no timer stays behind', a
 test('readyTimeout has to be a time that a timer can wait', () => {
   for (const readyTimeout of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
     const db = defineModule('db', { ready: () => true, readyTimeout })
-    assert.throws(() => createApp({ modules: [db] }), /Module "db": "readyTimeout" must be/)
+    assert.throws(() => createApp({ modules: [db] }), /Module "db": .* from 1 to 2147483647/)
   }
 })

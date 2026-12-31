@@ -75,9 +75,9 @@ export function createLifecycle(
   return { start, stop, ready }
 }
 
-/** Not ready after `ms`. A check that still runs is waited for again, not started twice. */
+/** Not ready `ms` after the check began. Until it ends, all probes share that answer. */
 function createCheck(check: () => unknown, ms = READY_TIMEOUT) {
-  let running: Promise<boolean> | undefined
+  let answer: Promise<boolean> | undefined
   const run = async () => {
     try {
       return (await check()) !== false
@@ -85,18 +85,15 @@ function createCheck(check: () => unknown, ms = READY_TIMEOUT) {
       return false
     }
   }
-  return async () => {
-    running ??= run().finally(() => {
-      running = undefined
-    })
+  return () => {
+    if (answer) return answer
     let isReady = false
-    await waitAtMost(
-      ms,
-      running.then((result) => {
-        isReady = result
-      }),
-    )
-    return isReady
+    const work = run().then((result) => {
+      isReady = result
+      answer = undefined
+    })
+    answer = waitAtMost(ms, work).then(() => isReady)
+    return answer
   }
 }
 
@@ -105,8 +102,10 @@ function checkModules(modules: readonly Module[], bus: Bus | undefined) {
   for (const { name, consumers = [], readyTimeout = READY_TIMEOUT } of modules) {
     if (names.has(name)) throw new Error(`Module "${name}" is listed twice`)
     names.add(name)
-    if (!(readyTimeout > 0 && readyTimeout <= LONGEST_TIMER)) {
-      throw new Error(`Module "${name}": "readyTimeout" must be a number of milliseconds`)
+    if (!(readyTimeout >= 1 && readyTimeout <= LONGEST_TIMER)) {
+      throw new Error(
+        `Module "${name}": "readyTimeout" must be milliseconds, from 1 to ${LONGEST_TIMER}`,
+      )
     }
     if (consumers.length && !bus) {
       throw new Error(`Module "${name}" has consumers, so the app needs a "bus"`)

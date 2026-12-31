@@ -6,6 +6,7 @@ import { createClient } from '../src/client/client.ts'
 import {
   bearer,
   createApp,
+  defineModule,
   event,
   group,
   middleware,
@@ -298,6 +299,12 @@ export function kafkaOptions() {
   kafkaBroker('a:9092', { sasl: { mechanism: 'MD5', ...login } })
   // @ts-expect-error the password is required
   kafkaBroker('a:9092', { sasl: { mechanism: 'PLAIN', username: 'a' } })
+}
+
+export function moduleOptions() {
+  defineModule('db', { ready: () => true, readyTimeout: 5_000 })
+  // @ts-expect-error the time is a number of milliseconds
+  defineModule('db', { ready: () => true, readyTimeout: '5s' })
 }
 
 export function docsOptions() {
