@@ -60,3 +60,77 @@ test('a module named "bus" counts for readiness next to the real bus', async () 
   isReady = true
   assert.deepEqual(await app.ready(), { ok: true, checks: { bus: true } })
 })
+
+test('a check that hangs is not ready, and the others keep their result', async () => {
+  let calls = 0
+  let finish = (_: unknown) => {}
+  const app = createApp({
+    modules: [
+      defineModule('db', {
+        readyTimeout: 20,
+        ready: () => {
+          calls++
+          return new Promise((resolve) => {
+            finish = resolve
+          })
+        },
+      }),
+      defineModule('cache', { ready: () => true }),
+      defineModule('mail', { ready: () => false }),
+    ],
+  })
+  const hanging = { ok: false, checks: { db: false, cache: true, mail: false } }
+  assert.deepEqual(await app.ready(), hanging)
+  assert.deepEqual(await app.ready(), hanging)
+  assert.equal(calls, 1, 'a check that still runs is not started again')
+
+  const next = app.ready()
+  finish(true)
+  assert.equal((await next).checks.db, true)
+  const again = app.ready()
+  assert.equal(calls, 2, 'a check that ended is started again')
+  finish(true)
+  await again
+})
+
+test('a broker that hangs is not ready after 2 seconds', async () => {
+  const broker = { ...memoryBroker(), ready: () => new Promise<boolean>(() => {}) }
+  const app = createApp({ bus: createBus(broker) })
+  assert.deepEqual(await app.ready(), { ok: false, checks: { bus: false } })
+})
+
+test('a check that fails after the limit is quiet, and no timer stays behind', async () => {
+  const unhandled: unknown[] = []
+  const note = (error: unknown) => unhandled.push(error)
+  process.on('unhandledRejection', note)
+  try {
+    let fail = (_: Error) => {}
+    const late = defineModule('late', {
+      readyTimeout: 20,
+      ready: () =>
+        new Promise((_, reject) => {
+          fail = reject
+        }),
+    })
+    const app = createApp({ modules: [late] })
+    assert.equal((await app.ready()).ok, false)
+    fail(new Error('too late'))
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(unhandled, [])
+
+    const timers = () => process.getActiveResourcesInfo().filter((x) => x === 'Timeout').length
+    const before = timers()
+    const quick = createApp({ modules: [defineModule('quick', { ready: () => true })] })
+    assert.equal((await quick.ready()).ok, true)
+    assert.equal(timers(), before)
+  } finally {
+    process.off('unhandledRejection', note)
+  }
+})
+
+test('readyTimeout has to be a time that a timer can wait', () => {
+  for (const readyTimeout of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const db = defineModule('db', { ready: () => true, readyTimeout })
+    assert.throws(() => createApp({ modules: [db] }), /Module "db": "readyTimeout" must be/)
+  }
+})

@@ -12,6 +12,8 @@ export interface ModuleOptions<R extends readonly RouteItem[]> {
   readonly stop?: () => unknown
   /** Return false or throw to take this instance out of rotation. */
   readonly ready?: () => unknown
+  /** A `ready` that takes more milliseconds counts as not ready. Default: 2000. */
+  readonly readyTimeout?: number
 }
 
 export interface Module<R extends AnyRoute = AnyRoute> extends Omit<ModuleOptions<any>, 'routes'> {
