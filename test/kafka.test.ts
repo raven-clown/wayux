@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { subscribe, unsubscribe } from 'node:diagnostics_channel'
 import { type TestContext, test } from 'node:test'
-import { Admin, compatibilityPartitioner, Producer } from '@platformatic/kafka'
+import { Admin, Consumer, compatibilityPartitioner, Producer } from '@platformatic/kafka'
 import { type KafkaBrokerOptions, kafkaBroker } from '../src/brokers/kafka/kafka.ts'
+import { readTopic } from '../src/brokers/kafka/reader.ts'
 import { createApp, createBus, defineModule, event, on, t as type } from '../src/index.ts'
 import { contract } from './support/contract.ts'
+import { createGate } from './support/gate.ts'
 import { until } from './support/until.ts'
 
 const servers = process.env.KAFKA_SERVERS
@@ -45,7 +47,15 @@ function setUp(t: TestContext, options: KafkaBrokerOptions = {}) {
     const partitions = found?.topics.flatMap((each) => each.partitions) ?? []
     return partitions.reduce((sum, { committedOffset: end }) => sum + (end > 0n ? end : 0n), 0n)
   }
-  return { prefix, admin, make, ends, count, committed }
+  /** For a shorter `patience` than users get. */
+  const read = (topic: string, patience: number, handle: (message: string) => Promise<void>) => {
+    const client = { clientId: 'test', bootstrapBrokers: servers!.split(',') }
+    const name = prefix + topic
+    const reader = readTopic({ client, topic: name, group: `g:${name}`, patience }, 10, handle)
+    t.after(() => reader.stop())
+    return reader
+  }
+  return { prefix, admin, make, ends, count, committed, read }
 }
 
 const messages = (count: number) => Array.from({ length: count }, (_, n) => n)
@@ -334,6 +344,143 @@ test('Kafka: a second process takes part of the work, and no event is lost', {
   assert.ok(seen.some((each) => each.startsWith('a') && Number(each.slice(2)) >= 500))
 })
 
+test('Kafka: a process that joins or leaves makes no event run twice', { skip }, async (t) => {
+  const { make, committed } = setUp(t)
+  const broker = make()
+  await broker.start!(['work'])
+  const seen: string[] = []
+  const work = async (message: string) => {
+    await new Promise((r) => setTimeout(r, 5))
+    seen.push(message)
+  }
+  const send = (n: number) => broker.publish('work', `${n}`, { id: `${n}`, key: `${n % 50}` })
+  const stop = await broker.subscribe('work', 'g', 5, work)
+  const sent = Promise.all(messages(2000).map(send))
+  await until(() => seen.length > 100)
+  const leave = await make().subscribe('work', 'g', 5, work)
+  const before = seen.length
+  await until(() => seen.length > before + 300, 10_000)
+  await leave()
+  await sent
+  await until(async () => (await committed('g', 'work')) === 2000n, 10_000)
+  assert.equal(new Set(seen).size, 2000)
+  assert.equal(seen.length, 2000, 'some events ran twice')
+  await stop()
+})
+
+test('Kafka: a slow handler does not hold up another process for long', { skip }, async (t) => {
+  const { make, committed, read } = setUp(t)
+  const broker = make()
+  await broker.start!(['work'])
+  const slow = createGate()
+  const first: string[] = []
+  // One event in each partition, and none of them ends.
+  const keys = messages(6).map((n) => messages(100).find((k) => partitionOf(`${k}`) === n))
+  for (const key of keys) await broker.publish('work', `${key}`, { id: `${key}`, key: `${key}` })
+  const one = read('work', 300, async (message) => {
+    first.push(message)
+    await slow.opened
+  })
+  await one.joined
+  await until(() => first.length === 6)
+  const second: string[] = []
+  const two = read('work', 300, async (message) => {
+    second.push(message)
+  })
+  await two.joined
+  await until(() => second.length === 3, 8_000)
+  await until(async () => (await committed('g', 'work')) === 3n)
+  slow.open()
+  // The first process finishes the three that it kept. The other three are not its own any more.
+  await until(async () => (await committed('g', 'work')) === 6n)
+  await Promise.all([one.stop(), two.stop()])
+})
+
+test('Kafka: a handler that never ends does not hold up the stop', { skip }, async (t) => {
+  const { make, committed, read } = setUp(t)
+  const broker = make()
+  await broker.start!(['work'])
+  for (const n of [1, 2, 3]) await broker.publish('work', `${n}`, { id: `${n}`, key: 'k' })
+  let runs = 0
+  const reader = read('work', 300, async (message) => {
+    runs++
+    if (message === '2') await new Promise(() => {})
+  })
+  await until(() => runs === 2)
+  const start = Date.now()
+  await reader.stop()
+  assert.ok(Date.now() - start < 2_000, `the stop took ${Date.now() - start} ms`)
+  assert.equal(await committed('g', 'work'), 1n)
+  const second: string[] = []
+  const again = await broker.subscribe('work', 'g', 10, async (message) => {
+    second.push(message)
+  })
+  await until(() => second.length === 2)
+  assert.deepEqual(second, ['2', '3'])
+  await again()
+})
+
+test('Kafka: a stop does not wait for the events that have not started', { skip }, async (t) => {
+  const { make, prefix, admin, committed } = setUp(t)
+  await admin.createTopics({ topics: [`${prefix}work`], partitions: 1, replicas: 1 })
+  const broker = make()
+  await Promise.all(messages(1000).map((n) => broker.publish('work', `${n}`, { id: `${n}` })))
+  let isStopping = false
+  let done = 0
+  const stop = await broker.subscribe('work', 'g', 10, async () => {
+    if (isStopping) assert.fail('started after the stop')
+    await new Promise((r) => setTimeout(r, 100))
+    done++
+  })
+  await until(() => done >= 10)
+  isStopping = true
+  const start = Date.now()
+  await stop()
+  assert.ok(Date.now() - start < 1_500, `the stop took ${Date.now() - start} ms`)
+  assert.equal(await committed('g', 'work'), BigInt(done))
+})
+
+test('Kafka: goes on with its work while another process holds up the group', {
+  skip,
+}, async (t) => {
+  const { make, prefix } = setUp(t)
+  const broker = make()
+  await broker.start!(['work'])
+  const seen = new Set<string>()
+  const stop = await broker.subscribe('work', 'g', 10, async (message) => {
+    seen.add(message)
+  })
+  let hasJoined = false
+  let isSilent = false
+  // It joins once and then goes silent, as a process does that was killed.
+  const silent = new Consumer({
+    clientId: 'test',
+    bootstrapBrokers: servers!.split(','),
+    groupId: `g:${prefix}work`,
+    sessionTimeout: 6_000,
+    protocols: [{ name: 'cooperative-sticky', version: 3 }],
+    protocolsMetadata: () => {
+      if (!hasJoined) return Buffer.alloc(0)
+      isSilent = true
+      return new Promise(() => {})
+    },
+  })
+  t.after(() => silent.close(true).catch(() => {}))
+  silent.on('consumer:group:join', () => {
+    hasJoined = true
+  })
+  silent.topics.track(`${prefix}work`)
+  silent.joinGroup({}).catch(() => {})
+  await until(() => isSilent, 10_000)
+  const send = (n: number) => broker.publish('work', `${n}`, { id: `${n}`, key: `${n}` })
+  await Promise.all(messages(100).map(send))
+  // Three of the six partitions wait six seconds, until Kafka gives up on the silent process.
+  await until(() => seen.size > 25, 2_000)
+  assert.ok(seen.size < 100, 'the other process was not in the group')
+  await until(() => seen.size === 100, 15_000)
+  await stop()
+})
+
 test('Kafka: goes on when Kafka deleted what comes next', { skip }, async (t) => {
   const { make, prefix, admin } = setUp(t)
   const topic = `${prefix}work`
@@ -437,12 +584,4 @@ function countRequests(t: TestContext) {
   subscribe(channel, add)
   t.after(() => unsubscribe(channel, add))
   return () => count
-}
-
-function createGate() {
-  let open = () => {}
-  const opened = new Promise<void>((resolve) => {
-    open = resolve
-  })
-  return { opened, open }
 }

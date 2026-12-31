@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createLanes } from '../src/brokers/kafka/lanes.ts'
+import { createGate as gate } from './support/gate.ts'
 import { until } from './support/until.ts'
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-/** Work that ends when the test says so. */
-function gate() {
-  let open = () => {}
-  const opened = new Promise<void>((resolve) => {
-    open = resolve
-  })
-  return { open, opened }
-}
 
 test('lanes: a key keeps its order, and keys run together up to the limit', async () => {
   const lanes = createLanes(3)

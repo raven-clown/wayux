@@ -9,9 +9,11 @@ import { sleep } from '../../base/promise.ts'
 import type { Partition } from './partition.ts'
 
 export interface Fetcher {
-  /** Stops reading all partitions. So many new ones come next. */
+  /** So many partitions belong to this process. Some of them may not be here yet. */
   expect(count: number): void
   add(partition: Partition): void
+  /** Stops reading it. */
+  remove(number: number): void
   /** Call it when a partition can read again. */
   wake(): void
   stop(): void
@@ -132,25 +134,28 @@ export function createFetcher({ consumer, pool, topic }: FetcherOptions): Fetche
     wake()
   }
 
-  const expect = (count: number) => {
-    expected = count
-    for (const partition of partitions.values()) partition.close()
-    partitions.clear()
+  const remove = (number: number) => {
+    partitions.get(number)?.close()
+    partitions.delete(number)
     wake()
   }
 
   return {
-    expect,
+    expect(count) {
+      expected = count
+    },
     add(partition) {
       partitions.set(partition.number, partition)
       wake()
       // It finds the leader, starts the loop for it and ends.
       startLoop(NO_LEADER)
     },
+    remove,
     wake,
     stop() {
       isOpen = false
-      expect(0)
+      for (const number of partitions.keys()) remove(number)
+      wake()
     },
   }
 }

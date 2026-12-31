@@ -99,7 +99,7 @@ export function kafkaBroker(servers: string, options: KafkaBrokerOptions = {}): 
 function checkRuntime(version: string) {
   const [major, minor] = version.split('.').map(Number) as [number, number]
   if (major > 22 || (major === 22 && minor >= 22)) return
-  throw new Error(`wayux/kafka needs Node 22.22 or newer, as its client does. This is ${version}`)
+  throw new Error(`wayux/kafka needs Node 22.22 or Bun 1.3, or newer. This has Node ${version}`)
 }
 
 function toClientOptions(servers: string, options: KafkaBrokerOptions): BaseOptions {

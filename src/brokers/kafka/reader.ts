@@ -1,5 +1,5 @@
 import { type BaseOptions, ConnectionPool, Consumer } from '@platformatic/kafka'
-import { sleep } from '../../base/promise.ts'
+import { sleep, waitAtMost } from '../../base/promise.ts'
 import type { MessageHandler, Stop } from '../../events/broker.ts'
 import { createCommits } from './commits.ts'
 import { createFetcher, findFirstOffset } from './fetcher.ts'
@@ -10,12 +10,22 @@ export interface ReaderOptions {
   readonly client: BaseOptions
   readonly topic: string
   readonly group: string
+  /** How long running work may hold up another process, in ms. */
+  readonly patience?: number
 }
 
 const RETRY_DELAY = 500
 const REJOIN_DELAY = 5_000
-/** Leaving waits behind a join, and a join can wait a minute for a process that was killed. */
+/** Others take over the work of a silent process after this, as on Redis. */
+const SESSION_TIMEOUT = 30_000
+/** The answer says that others join or leave. A partition that moves stands still until then. */
+const HEARTBEAT = 1_000
+/** Half of the session, because the client sends no sign of life while it waits. */
+const PATIENCE = SESSION_TIMEOUT / 2
+/** Leaving waits behind a join, and a join can wait for a process that was killed. */
 const LEAVE_TIMEOUT = 5_000
+/** A commit that fails may itself wait for the join. */
+const COMMIT_TIMEOUT = 2_000
 const NO_EPOCH = -1
 
 /** `stop` also works before `joined`. */
@@ -24,9 +34,14 @@ export interface Reader {
   readonly stop: Stop
 }
 
+/** What runs longer than `patience` may end after the partition went to another process. */
+interface Held {
+  isOurs: boolean
+}
+
 /** Joins the group and reads the partitions that Kafka gives to this process. */
 export function readTopic(
-  { client, topic, group }: ReaderOptions,
+  { client, topic, group, patience = PATIENCE }: ReaderOptions,
   concurrency: number,
   handle: MessageHandler,
 ): Reader {
@@ -34,8 +49,18 @@ export function readTopic(
     ...client,
     groupId: group,
     autocommit: false,
+    sessionTimeout: SESSION_TIMEOUT,
+    rebalanceTimeout: SESSION_TIMEOUT,
+    heartbeatInterval: HEARTBEAT,
     groupLostRejoinDelay: REJOIN_DELAY,
     leaveGroupTimeout: LEAVE_TIMEOUT,
+    // The only one that lets a process keep its partitions while others join and leave.
+    protocols: [{ name: 'cooperative-sticky', version: 3 }],
+    // The client calls it before each join, and joins when it resolves.
+    protocolsMetadata: async () => {
+      await letGo()
+      return Buffer.alloc(0)
+    },
   })
   const pool = new ConnectionPool(client.clientId, client)
   const fetcher = createFetcher({ consumer, pool, topic })
@@ -50,34 +75,47 @@ export function readTopic(
       })),
     }),
   )
-  let owned = new Set<number>()
-  let round = 0
+  const held = new Map<number, Held>()
   let stopping: Promise<void> | null = null
 
-  /** Starts every partition again, because another process may have had it for a while. */
-  const assign = () => {
-    const before = owned
-    owned = new Set(consumer.assignments?.flatMap(({ partitions }) => partitions))
-    round++
-    fetcher.expect(owned.size)
-    for (const number of before) {
-      if (owned.has(number)) continue
-      commits.forget(number)
-      void lanes.drop(number)
-    }
-    for (const number of owned) void open(number, round)
+  const listAssigned = () => new Set(consumer.assignments?.flatMap(({ partitions }) => partitions))
+
+  /** The others get these partitions once we join again. */
+  const letGo = async () => {
+    const assigned = listAssigned()
+    const lost = [...held.keys()].filter((number) => !assigned.has(number))
+    await Promise.all(lost.map(release))
+    // Kafka refuses a commit during a join. The client then joins once more, and so do all others.
+    await waitAtMost(COMMIT_TIMEOUT, commits.pause())
   }
 
-  const open = async (number: number, openedIn: number) => {
-    const isCurrent = () => !stopping && openedIn === round
-    // What still runs may finish, so it does not have to run again.
+  const release = async (number: number) => {
+    const mine = held.get(number)!
+    held.delete(number)
+    fetcher.remove(number)
+    await waitAtMost(patience, lanes.drop(number))
+    mine.isOurs = false
+    await commits.finish(number)
+  }
+
+  const takeNew = () => {
+    commits.resume()
+    const assigned = listAssigned()
+    fetcher.expect(assigned.size)
+    for (const number of assigned) if (!held.has(number)) void take(number)
+  }
+
+  const take = async (number: number) => {
+    const mine: Held = { isOurs: true }
+    held.set(number, mine)
+    // We may have had it before, and what still runs from then would run twice at once.
     await lanes.drop(number)
-    while (isCurrent()) {
+    while (held.get(number) === mine && !stopping) {
       try {
         const start = await findStart(number)
-        if (!isCurrent()) return
+        if (held.get(number) !== mine || stopping) return
         const commit = (offset: bigint) => {
-          if (owned.has(number)) commits.add(number, offset)
+          if (mine.isOurs) commits.add(number, offset)
         }
         const options = { lanes, handle, commit, onRoom: fetcher.wake }
         return fetcher.add(openPartition(number, start, options))
@@ -94,17 +132,15 @@ export function readTopic(
       consumer.listCommittedOffsets({ topics }),
       findFirstOffset(consumer, topic, number),
     ])
-    let start = first
-    for (const known of [stored.get(topic)?.[number], commits.waiting(number)]) {
-      if (known !== undefined && known > start) start = known
-    }
-    return start
+    const known = stored.get(topic)?.[number]
+    return known !== undefined && known > first ? known : first
   }
 
   const stop = async () => {
     fetcher.stop()
-    await lanes.stop()
-    await commits.stop()
+    await waitAtMost(patience, lanes.stop())
+    for (const mine of held.values()) mine.isOurs = false
+    await waitAtMost(LEAVE_TIMEOUT, commits.stop())
     // First the pool, or its last read waits for another try.
     await pool.close()
     // When this fails, Kafka gives the partitions to others at the end of the session.
@@ -113,7 +149,7 @@ export function readTopic(
 
   // The client reports here what it tries again. Without a listener it would end the process.
   consumer.on('error', () => {})
-  consumer.on('consumer:group:join', assign)
+  consumer.on('consumer:group:join', takeNew)
   consumer.topics.track(topic)
   return {
     joined: consumer.joinGroup({}),
