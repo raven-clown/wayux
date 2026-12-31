@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Configure the API reference page with `docs.path`. Its OpenAPI URL resolves relative to the page, including behind a path-prefixing proxy.
+
 ## 0.2.0
 
 Events on Kafka, less work per request, and helpers for what most APIs need: reply statuses, redirects, cookies, file uploads and login by token. It has everything from the betas below. Most apps on 0.1 need no change. Read "Upgrade" if you wrote a broker, read events from other programs, use `bodyLimit` or file forms, or have a middleware that returns `cookies` or `cookie`.
