@@ -167,7 +167,9 @@ const DOCS_PAGE = `<!doctype html>
 export function docRoutes(routes: readonly AnyRoute[], info: DocsOptions): AnyRoute[] {
   const page = info.path ?? '/docs'
   if (!page.startsWith('/') || INVALID_DOCS_PATH.test(page)) {
-    throw new Error('docs.path must be an absolute, fixed URL path')
+    throw new Error(
+      `docs.path "${page}" cannot be served. Use a fixed path such as "/api/docs", with special characters percent-encoded`,
+    )
   }
   const base = page.replace(/\/$/, '')
   const documentPath = (

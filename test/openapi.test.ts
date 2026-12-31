@@ -221,7 +221,7 @@ test('docs paths must be fixed local URL paths', () => {
   ]) {
     assert.throws(
       () => createApp({ routes: [], docs: { title: 'Orders', version: '1', path } }),
-      /docs\.path/,
+      (error: Error) => error.message.startsWith(`docs.path "${path}" cannot be served.`),
     )
   }
 })
