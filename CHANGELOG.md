@@ -6,7 +6,7 @@ Events on Kafka, less work per request, and helpers for what most APIs need: rep
 
 ### Added
 
-- When a process that reads from Kafka starts or stops, only the partitions that move stand still, for about a second. The one that had them first finishes its work, for 15 seconds at most. After a crash, the others take over within 30 seconds. We killed processes while 10,000 events were on their way, 5 times in a row, and no event was lost.
+- When a process that reads from Kafka starts or stops, only the partitions that move stand still, for about a second. The one that had them first finishes what is running, for 15 seconds at most. After a crash, the others take over after about 30 seconds. Some events can still run twice. We killed processes while 10,000 events were on their way, 5 times in a row, and no event was lost.
 - [docs/EVENTS.md](https://github.com/raven-clown/wayux/blob/main/docs/EVENTS.md) compares the brokers, shows how to set up Kafka, and how to write your own broker.
 
 ### Changed

@@ -58,7 +58,7 @@ Name the field that keeps events in order with `key`. Events with the same value
 
 ### When processes come and go
 
-- **A new process, or one that stops:** only the partitions that move stop for a moment, about a second. The process that has them first finishes what is running, for 15 seconds at most. Work that takes longer may run twice.
+- **A new process, or one that stops:** only the partitions that move stop for a moment, about a second. The process that has them first finishes what is running, for 15 seconds at most. Work that takes longer may run twice. So may finished events that came after one that is not done yet, such as one that waits for its next try: up to 1,000 per partition.
 - **A process that crashed:** the others take over its partitions after 30 seconds. What it had finished shortly before may run twice.
 - **A process that cannot reach Kafka for 30 seconds:** the others take over, as after a crash. What it finished during that time may run twice.
 - **An event that never ends:** its partition stops after 1,000 more events. Put a time limit on calls to other systems.
